@@ -34,7 +34,13 @@ export function buildFitChecks(campaign, creator, pitch) {
   }
 
   if (campaign.min_followers) {
-    const firstLink = (campaign.platforms || []).map((p) => PLATFORM_LINK[norm(p)]?.(creator.socials)).find(Boolean);
+    // Prefer an account on one of the campaign's platforms; if the campaign
+    // names none, fall back to whatever accounts the creator has linked.
+    const firstLink =
+      (campaign.platforms || []).map((p) => PLATFORM_LINK[norm(p)]?.(creator.socials)).find(Boolean) ||
+      creator.socials.instagram ||
+      creator.socials.youtube ||
+      creator.socials.x;
     checks.push({
       status: "manual",
       label: `Needs ${formatNumber(campaign.min_followers)}+ followers`,

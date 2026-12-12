@@ -77,7 +77,7 @@ export function CreatorHeader({ creator, size = 64, children }) {
   const facts = [
     creator.location && { icon: "place", text: capitalize(creator.location) },
     creator.category && { icon: "sell", text: creator.category },
-    creator.experienceYears != null && { icon: "workspace_premium", text: `${creator.experienceYears} yrs experience` },
+    creator.experienceYears != null && { icon: "workspace_premium", text: `${Number(creator.experienceYears)} ${Number(creator.experienceYears) === 1 ? "yr" : "yrs"} experience` },
     creator.memberSince && { icon: "calendar_today", text: `Joined ${formatDate(creator.memberSince)}` },
   ].filter(Boolean);
 
