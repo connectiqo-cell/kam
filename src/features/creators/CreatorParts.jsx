@@ -1,5 +1,7 @@
 import { formatDate } from "../../lib/format.js";
 
+const capitalize = (s) => s.replace(/(^|[\s,])(\p{L})/gu, (m, sep, ch) => sep + ch.toUpperCase());
+
 export function Icon({ name, size = 18, className = "" }) {
   return (
     <span className={`material-icons ${className}`} style={{ fontSize: size }} aria-hidden="true">
@@ -73,7 +75,7 @@ export function RatingText({ rating, sessions }) {
 /** Name, handle and key facts: shared by the review panel and the profile page. */
 export function CreatorHeader({ creator, size = 64, children }) {
   const facts = [
-    creator.location && { icon: "place", text: creator.location },
+    creator.location && { icon: "place", text: capitalize(creator.location) },
     creator.category && { icon: "sell", text: creator.category },
     creator.experienceYears != null && { icon: "workspace_premium", text: `${creator.experienceYears} yrs experience` },
     creator.memberSince && { icon: "calendar_today", text: `Joined ${formatDate(creator.memberSince)}` },
@@ -84,7 +86,7 @@ export function CreatorHeader({ creator, size = 64, children }) {
       <Avatar src={creator.avatarUrl} name={creator.name} size={size} />
       <div className="kam-creator-header__body">
         <div className="kam-creator-header__name">{creator.name}</div>
-        <div className="kam-muted small">
+        <div className="kam-creator-header__sub">
           {creator.username ? `@${creator.username}` : null}
           {creator.username && creator.headline ? " · " : null}
           {creator.headline}

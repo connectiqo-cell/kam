@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../providers/AuthProvider.jsx";
 
 const NAV_ITEMS = [
@@ -9,11 +9,17 @@ const NAV_ITEMS = [
 
 export function KamLayout() {
   const { session, logout } = useAuth();
+  // The review queue fills the window (list and panel scroll inside it);
+  // other pages scroll normally.
+  const fill = useLocation().pathname === "/";
 
   return (
     <div className="kam-shell">
       <header className="kam-topbar">
-        <div className="kam-topbar__brand">Connectiqo KAM</div>
+        <div className="kam-topbar__brand">
+          <span className="kam-topbar__logo" aria-hidden="true">C</span>
+          Connectiqo KAM
+        </div>
         <nav className="kam-topbar__nav">
           {NAV_ITEMS.map((item) => (
             <NavLink
@@ -34,7 +40,7 @@ export function KamLayout() {
           </button>
         </div>
       </header>
-      <main className="kam-main">
+      <main className={`kam-main${fill ? " kam-main--fill" : ""}`}>
         <Outlet />
       </main>
     </div>

@@ -6,7 +6,7 @@ import { listPendingApplications, reviewApplication } from "../../services/kamAp
 import { timeAgo } from "../../lib/format.js";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog.jsx";
 import { Avatar, Icon } from "../creators/CreatorParts.jsx";
-import { ApplicationDetail } from "./ApplicationDetail.jsx";
+import { ApplicationDetail, FitPills } from "./ApplicationDetail.jsx";
 import { buildFitChecks, summarizeChecks } from "./fitCheck.js";
 
 const isTyping = (el) => el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
@@ -149,22 +149,20 @@ export function ReviewQueuePage() {
 
   return (
     <div className="kam-queue">
-      <div className="kam-page-head">
-        <div>
-          <h1 className="kam-page-title">Review Queue</h1>
-          <div className="kam-muted">
-            {loading
-              ? "Loading…"
-              : applications.length
-                ? `${applications.length} application${applications.length === 1 ? "" : "s"} waiting for your decision`
-                : "You're all caught up"}
-            {decidedCount ? ` · ${decidedCount} reviewed this session` : ""}
+      {loadError || loading || applications.length === 0 ? (
+        <div className="kam-page-head">
+          <div>
+            <h1 className="kam-page-title">Review Queue</h1>
+            <div className="kam-muted">
+              {loading ? "Loading…" : "You're all caught up"}
+              {decidedCount ? ` · ${decidedCount} reviewed this session` : ""}
+            </div>
           </div>
+          <button type="button" className="btn kam-btn-ghost btn-sm" onClick={load} disabled={loading}>
+            <Icon name="refresh" size={16} /> Refresh
+          </button>
         </div>
-        <button type="button" className="btn kam-btn-ghost btn-sm" onClick={load} disabled={loading}>
-          <Icon name="refresh" size={16} /> Refresh
-        </button>
-      </div>
+      ) : null}
 
       {loadError ? (
         <div className="kam-card kam-empty">
@@ -187,13 +185,21 @@ export function ReviewQueuePage() {
       ) : (
         <div className="kam-split">
           <aside className="kam-list kam-card">
+            <div className="kam-list__head">
+              <h1 className="kam-list__title">
+                Review Queue<span className="kam-list__count">{applications.length}</span>
+              </h1>
+              <button type="button" className="kam-icon-btn" onClick={load} disabled={loading} title="Refresh" aria-label="Refresh">
+                <Icon name="refresh" size={18} />
+              </button>
+            </div>
             <div className="kam-list__filters">
               <div className="kam-search">
                 <Icon name="search" size={18} className="kam-muted" />
                 <input
                   id="kam-queue-search"
                   type="search"
-                  placeholder="Search creator, campaign, pitch…  /"
+                  placeholder="Search creators, campaigns…"
                   value={query}
                   onChange={(e) => setParam("q", e.target.value)}
                   aria-label="Search applications"
@@ -261,20 +267,21 @@ export function ReviewQueuePage() {
                       <span className="kam-list-item__body">
                         <span className="kam-list-item__row">
                           <span className="kam-list-item__name">{a.creator.name}</span>
-                          <span className="kam-muted small">{timeAgo(a.applied_at)}</span>
+                          <span className="kam-list-item__time">{timeAgo(a.applied_at)}</span>
                         </span>
                         <span className="kam-list-item__campaign">{a.campaign?.title || "Unknown campaign"}</span>
                         <span className="kam-list-item__meta">
-                          {s.pass ? <span className="kam-text-success">✓ {s.pass}</span> : null}
-                          {s.fail ? <span className="kam-text-danger">✕ {s.fail}</span> : null}
-                          {s.manual ? <span className="kam-text-warning">? {s.manual}</span> : null}
-                          <span className="kam-muted">{a.companyName}</span>
+                          <FitPills summary={s} />
                         </span>
                       </span>
                     </button>
                   );
                 })
               )}
+            </div>
+            <div className="kam-list__foot">
+              <kbd>J</kbd> <kbd>K</kbd> move · <kbd>A</kbd> approve · <kbd>R</kbd> reject · <kbd>/</kbd> search
+              {decidedCount ? <span className="float-end">{decidedCount} done</span> : null}
             </div>
           </aside>
 

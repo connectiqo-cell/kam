@@ -8,6 +8,16 @@ import { buildFitChecks, summarizeChecks } from "./fitCheck.js";
 
 const CHECK_ICON = { pass: "check_circle", fail: "cancel", manual: "help", info: "info" };
 
+export function FitPills({ summary }) {
+  return (
+    <span className="kam-fit-summary">
+      {summary.pass ? <span className="kam-pill kam-pill--pass" title="Requirements met">✓ {summary.pass}</span> : null}
+      {summary.fail ? <span className="kam-pill kam-pill--fail" title="Gaps">✕ {summary.fail}</span> : null}
+      {summary.manual ? <span className="kam-pill kam-pill--manual" title="To verify by hand">? {summary.manual}</span> : null}
+    </span>
+  );
+}
+
 export function FitChecklist({ checks }) {
   if (!checks.length) return <div className="kam-muted small">The campaign lists no requirements to compare against.</div>;
   return (
@@ -17,7 +27,7 @@ export function FitChecklist({ checks }) {
           <Icon name={CHECK_ICON[c.status]} size={18} className="kam-check__icon" />
           <div className="kam-check__body">
             <div>{c.label}</div>
-            {c.detail ? <div className="kam-muted small">{c.detail}</div> : null}
+            {c.detail ? <div className="kam-check__detail">{c.detail}</div> : null}
           </div>
           {c.link && safeUrl(c.link) ? (
             <a href={safeUrl(c.link)} target="_blank" rel="noopener noreferrer" className="kam-check__link">
@@ -30,12 +40,12 @@ export function FitChecklist({ checks }) {
   );
 }
 
-export function CampaignBrief({ campaign, companyName }) {
+export function CampaignBrief({ campaign }) {
   const [expanded, setExpanded] = useState(false);
   if (!campaign) return <div className="kam-muted small">Campaign details unavailable.</div>;
 
   const facts = [
-    ["Budget per winner", formatMoney(campaign.budget_per_winner)],
+    ["Budget / winner", formatMoney(campaign.budget_per_winner)],
     ["Winners", campaign.winner_count],
     ["Platforms", (campaign.platforms || []).join(", ")],
     ["Min. followers", formatNumber(campaign.min_followers)],
@@ -49,17 +59,14 @@ export function CampaignBrief({ campaign, companyName }) {
   const longText = [
     ["About", campaign.description],
     ["Objectives", campaign.objectives],
-    ["Target audience", campaign.target_audience],
+    ["Audience", campaign.target_audience],
     ["Eligibility", campaign.eligibility_criteria],
     ["Usage rights", campaign.content_usage_rights],
   ].filter(([, v]) => v);
 
   return (
     <div>
-      <div className="kam-muted small mb-2">
-        {companyName} · {campaign.status}
-      </div>
-      <dl className="kam-facts-grid">
+      <dl className="kam-facts-list">
         {facts.map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
@@ -78,7 +85,7 @@ export function CampaignBrief({ campaign, companyName }) {
             ))}
           </div>
           <button type="button" className="kam-link-btn" onClick={() => setExpanded((x) => !x)}>
-            {expanded ? "Show less" : "Show full brief"}
+            {expanded ? "Show less" : "Read full brief"}
           </button>
         </>
       ) : null}
@@ -109,97 +116,87 @@ export function ApplicationDetail({ application, position, total, onPrev, onNext
 
   return (
     <article className="kam-detail" aria-label={`Application from ${creator.name}`}>
-      <header className="kam-detail__top">
+      {/* Decision bar stays at the top so it's visible on any screen height. */}
+      <header className="kam-detail__bar">
         <div className="kam-detail__nav">
-          <button type="button" className="kam-icon-btn" onClick={onPrev} disabled={position <= 1} title="Previous (K)">
+          <button type="button" className="kam-icon-btn" onClick={onPrev} disabled={position <= 1} title="Previous (K)" aria-label="Previous application">
             <Icon name="chevron_left" />
           </button>
-          <span className="kam-muted small">
-            {position} of {total}
+          <span className="kam-detail__position">
+            {position} / {total}
           </span>
-          <button type="button" className="kam-icon-btn" onClick={onNext} disabled={position >= total} title="Next (J)">
+          <button type="button" className="kam-icon-btn" onClick={onNext} disabled={position >= total} title="Next (J)" aria-label="Next application">
             <Icon name="chevron_right" />
           </button>
         </div>
-        <div className="kam-muted small">
-          Applied {timeAgo(application.applied_at)} · {formatDateTime(application.applied_at)}
+        <span className="kam-detail__applied" title={formatDateTime(application.applied_at)}>
+          Applied {timeAgo(application.applied_at)}
+        </span>
+        <div className="kam-detail__decide">
+          <button type="button" className="btn kam-btn-danger-outline" onClick={() => onDecide("rejected")} disabled={deciding} title="Reject (R)">
+            <Icon name="close" size={18} /> Reject <kbd>R</kbd>
+          </button>
+          <button type="button" className="btn kam-btn-success" onClick={() => onDecide("approved")} disabled={deciding} title="Approve and forward (A)">
+            <Icon name="check" size={18} /> Approve &amp; forward <kbd>A</kbd>
+          </button>
         </div>
       </header>
 
       <div className="kam-detail__scroll">
-        <CreatorHeader creator={creator}>
-          <Link to={`/creators/${creator.id}`} className="btn kam-btn-ghost btn-sm">
-            <Icon name="person" size={16} /> Full profile
-          </Link>
-        </CreatorHeader>
+        <div className="kam-detail__hero">
+          <CreatorHeader creator={creator} size={56}>
+            <Link to={`/creators/${creator.id}`} className="btn kam-btn-ghost btn-sm">
+              <Icon name="person" size={16} /> View full profile
+            </Link>
+          </CreatorHeader>
+        </div>
 
-        <div className="kam-applied-to">
-          <Icon name="campaign" size={18} className="kam-muted" />
-          <div>
-            <div className="kam-applied-to__title">{campaign?.title || "Unknown campaign"}</div>
-            <div className="kam-muted small">
-              {application.companyName}
-              {campaign?.budget_per_winner != null ? ` · ${formatMoney(campaign.budget_per_winner)} per winner` : ""}
+        <div className="kam-detail__grid">
+          <div className="kam-detail__main">
+            <div className="kam-campaign-line">
+              <Icon name="campaign" size={17} className="kam-muted" />
+              <span>
+                Applied to <strong>{campaign?.title || "Unknown campaign"}</strong> · {application.companyName}
+              </span>
             </div>
+
+            <Section title="Pitch">
+              <p className="kam-pitch">{application.pitch || <span className="kam-muted">No pitch written.</span>}</p>
+            </Section>
+
+            <Section title="Campaign fit" aside={<FitPills summary={summary} />}>
+              <FitChecklist checks={checks} />
+            </Section>
+
+            <Section title={`Portfolio${creator.videoCount ? ` · ${creator.videoCount}` : ""}`}>
+              <VideoGrid videos={shownVideos} emptyText={creator.videoCount ? "Loading videos…" : "No portfolio videos uploaded on Connectiqo."} />
+            </Section>
           </div>
+
+          <aside className="kam-detail__side">
+            <Section title="Social accounts">
+              <SocialLinks socials={creator.socials} />
+            </Section>
+
+            <Section title="About">
+              {creator.bio ? <p className="kam-bio small">{creator.bio}</p> : <div className="kam-muted small">No bio written.</div>}
+              {creator.skills?.length ? (
+                <div className="kam-socials mt-2">
+                  {creator.skills.map((s) => (
+                    <span key={s} className="kam-chip">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </Section>
+
+            <Section title="Campaign brief">
+              <CampaignBrief campaign={campaign} />
+            </Section>
+          </aside>
         </div>
-
-        <Section title="Pitch">
-          <p className="kam-pitch">{application.pitch || <span className="kam-muted">No pitch written.</span>}</p>
-        </Section>
-
-        <Section
-          title="Campaign fit"
-          aside={
-            <span className="kam-muted small">
-              <span className="kam-text-success">{summary.pass} match</span> ·{" "}
-              <span className="kam-text-danger">{summary.fail} gap</span> ·{" "}
-              <span className="kam-text-warning">{summary.manual} to verify</span>
-            </span>
-          }
-        >
-          <FitChecklist checks={checks} />
-        </Section>
-
-        <Section title="Social accounts">
-          <SocialLinks socials={creator.socials} />
-        </Section>
-
-        {creator.bio ? (
-          <Section title="About the creator">
-            <p className="kam-bio">{creator.bio}</p>
-            {creator.skills?.length ? (
-              <div className="kam-socials mt-2">
-                {creator.skills.map((s) => (
-                  <span key={s} className="kam-chip">
-                    {s}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-          </Section>
-        ) : null}
-
-        <Section title={`Portfolio${creator.videoCount ? ` (${creator.videoCount})` : ""}`}>
-          <VideoGrid videos={shownVideos} emptyText={creator.videoCount ? "Loading videos…" : "No portfolio videos uploaded."} />
-        </Section>
-
-        <Section title="Campaign brief">
-          <CampaignBrief campaign={campaign} companyName={application.companyName} />
-        </Section>
       </div>
-
-      <footer className="kam-detail__actions">
-        <div className="kam-muted small kam-detail__hint">
-          <kbd>A</kbd> approve · <kbd>R</kbd> reject · <kbd>J</kbd>/<kbd>K</kbd> next/previous
-        </div>
-        <button type="button" className="btn kam-btn-danger-outline" onClick={() => onDecide("rejected")} disabled={deciding}>
-          <Icon name="close" size={18} /> Reject
-        </button>
-        <button type="button" className="btn kam-btn-success" onClick={() => onDecide("approved")} disabled={deciding}>
-          <Icon name="send" size={18} /> Approve &amp; forward to {application.companyName}
-        </button>
-      </footer>
     </article>
   );
 }
