@@ -36,7 +36,7 @@ export async function listMyCompanies(config) {
 const APPLICATION_COLUMNS =
   "id, campaign_id, creator_id, pitch, status, kam_review_status, applied_at, decided_at, kam_reviewed_at";
 
-/** Applications still awaiting this KAM's review, newest first. */
+/** Applications still awaiting this KAM's review, oldest first (first come, first reviewed). */
 export async function listPendingApplications(config) {
   const supabase = getSupabaseClient(config);
   const { data: applications, error } = await supabase
@@ -108,16 +108,16 @@ async function enrichApplications(config, applications) {
   });
 }
 
-/** Approve or reject an application. kam_reviewed_by/at are set server-side by a trigger-free client write (RLS already restricts this to the assigned KAM). */
-export async function reviewApplication(config, applicationId, decision, kamId) {
+/**
+ * Approve or reject an application. Only kam_review_status is sent: the
+ * campaign_application_guard_kam_review trigger sets kam_reviewed_by and
+ * kam_reviewed_at on the server and refuses any other column change by a KAM.
+ */
+export async function reviewApplication(config, applicationId, decision) {
   const supabase = getSupabaseClient(config);
   const { data, error } = await supabase
     .from("campaign_applications")
-    .update({
-      kam_review_status: decision,
-      kam_reviewed_by: kamId,
-      kam_reviewed_at: new Date().toISOString(),
-    })
+    .update({ kam_review_status: decision })
     .eq("id", applicationId)
     .select()
     .single();

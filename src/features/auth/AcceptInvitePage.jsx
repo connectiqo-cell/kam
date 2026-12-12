@@ -12,7 +12,7 @@ import { getSupabaseClient } from "../../services/supabaseClientFactory.js";
  */
 export function AcceptInvitePage() {
   const { config } = useEnvironment();
-  const { session } = useAuth();
+  const { session, isAuthenticated, loading, accessError } = useAuth();
   const navigate = useNavigate();
 
   const [password, setPassword] = useState("");
@@ -38,13 +38,26 @@ export function AcceptInvitePage() {
     }
   };
 
-  if (!session) {
+  // Wait for Supabase to read the invite token from the link and for the KAM
+  // check, instead of flashing "not recognized" while that is still running.
+  if (loading) {
+    return (
+      <div className="kam-page-loader" role="status">
+        <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+        <span>Checking your invite…</span>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
     return (
       <div className="kam-auth-screen">
         <div className="kam-card p-4" style={{ width: 400 }}>
-          <h1 className="h5 mb-2">Invite link not recognized</h1>
+          <h1 className="h5 mb-2">{accessError ? "Access denied" : "Invite link not recognized"}</h1>
           <p className="text-muted small mb-0">
-            This link may have expired, or already been used. Ask your admin to send a new invite.
+            {accessError
+              ? "This account is not set up as an active KAM. Ask your admin to check your access."
+              : "This link may have expired, or already been used. Ask your admin to send a new invite."}
           </p>
         </div>
       </div>

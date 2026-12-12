@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../app/providers/AuthProvider.jsx";
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, accessError } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -32,7 +32,7 @@ export function LoginPage() {
         <h1 className="h4 mb-1">Connectiqo KAM</h1>
         <p className="text-muted small mb-4">Sign in to review campaign applications.</p>
 
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
+        {error || accessError ? <div className="alert alert-danger py-2">{error || accessError}</div> : null}
 
         <div className="mb-3">
           <label className="form-label small fw-semibold">Email</label>

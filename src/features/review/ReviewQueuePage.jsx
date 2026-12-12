@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { useAuth } from "../../app/providers/AuthProvider.jsx";
 import { useEnvironment } from "../../app/providers/EnvironmentProvider.jsx";
 import { useToast } from "../../app/providers/ToastProvider.jsx";
 import { listPendingApplications, reviewApplication } from "../../services/kamApi.js";
@@ -7,7 +6,6 @@ import { ApplicationCard } from "./ApplicationCard.jsx";
 
 export function ReviewQueuePage() {
   const { config } = useEnvironment();
-  const { session } = useAuth();
   const { addToast } = useToast();
 
   const [applications, setApplications] = useState([]);
@@ -30,7 +28,7 @@ export function ReviewQueuePage() {
   const decide = async (applicationId, decision) => {
     setDecidingId(applicationId);
     try {
-      await reviewApplication(config, applicationId, decision, session.user.id);
+      await reviewApplication(config, applicationId, decision);
       setApplications((prev) => prev.filter((a) => a.id !== applicationId));
       addToast(decision === "approved" ? "Forwarded to the company" : "Application rejected");
     } catch (err) {
