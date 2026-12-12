@@ -1,0 +1,14 @@
+# Usage: docker compose up --build
+# Compose reads VITE_* values from the local .env file and passes them
+# to the image build (Vite bakes them into the bundle at build time).
+services:
+  kam:
+    build:
+      context: .
+      args:
+        VITE_SUPABASE_URL_PRODUCTION: ${VITE_SUPABASE_URL_PRODUCTION}
+        VITE_SUPABASE_ANON_KEY_PRODUCTION: ${VITE_SUPABASE_ANON_KEY_PRODUCTION}
+    image: connectiqo-kam:latest
+    ports:
+      - "8080:80"
+    restart: unless-stopped
