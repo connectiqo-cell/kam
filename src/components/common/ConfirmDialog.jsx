@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-/** Small modal: Enter confirms (the confirm button has focus), Escape cancels. */
+/** Small confirmation modal. */
 export function ConfirmDialog({ open, title, children, confirmLabel, tone = "primary", busy, onConfirm, onCancel }) {
   const confirmRef = useRef(null);
 
@@ -31,7 +31,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, tone = "pri
         <div className="kam-modal__body">{children}</div>
         <div className="kam-modal__actions">
           <button type="button" className="btn kam-btn-ghost" onClick={onCancel} disabled={busy}>
-            Cancel <kbd>Esc</kbd>
+            Cancel
           </button>
           <button
             ref={confirmRef}
@@ -40,7 +40,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, tone = "pri
             onClick={onConfirm}
             disabled={busy}
           >
-            {busy ? "Saving…" : confirmLabel} <kbd>Enter</kbd>
+            {busy ? "Saving…" : confirmLabel}
           </button>
         </div>
       </div>

@@ -200,13 +200,13 @@ export function ApplicationDetail({ application, position, total, onPrev, onNext
       {/* Decision bar stays at the top so it's visible on any screen height. */}
       <header className="kam-detail__bar">
         <div className="kam-detail__nav">
-          <button type="button" className="kam-icon-btn" onClick={onPrev} disabled={position <= 1} title="Previous (K)" aria-label="Previous application">
+          <button type="button" className="kam-icon-btn" onClick={onPrev} disabled={position <= 1} title="Previous applicant" aria-label="Previous application">
             <Icon name="chevron_left" />
           </button>
           <span className="kam-detail__position">
             {position} of {total}
           </span>
-          <button type="button" className="kam-icon-btn" onClick={onNext} disabled={position >= total} title="Next (J)" aria-label="Next application">
+          <button type="button" className="kam-icon-btn" onClick={onNext} disabled={position >= total} title="Next applicant" aria-label="Next application">
             <Icon name="chevron_right" />
           </button>
         </div>
@@ -215,10 +215,10 @@ export function ApplicationDetail({ application, position, total, onPrev, onNext
           Applied {timeAgo(application.applied_at)}
         </span>
         <div className="kam-detail__decide">
-          <button type="button" className="btn kam-btn-danger-outline" onClick={() => onDecide("rejected")} disabled={deciding} title="Reject (R)">
+          <button type="button" className="btn kam-btn-danger-outline" onClick={() => onDecide("rejected")} disabled={deciding}>
             <Icon name="close" size={18} /> Reject
           </button>
-          <button type="button" className="btn kam-btn-success" onClick={() => onDecide("approved")} disabled={deciding} title="Approve and forward (A)">
+          <button type="button" className="btn kam-btn-success" onClick={() => onDecide("approved")} disabled={deciding}>
             <Icon name="check" size={18} /> Approve &amp; forward
           </button>
         </div>
