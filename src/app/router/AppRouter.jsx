@@ -6,6 +6,7 @@ import { AcceptInvitePage } from "../../features/auth/AcceptInvitePage.jsx";
 import { ReviewQueuePage } from "../../features/review/ReviewQueuePage.jsx";
 import { ReviewedPage } from "../../features/review/ReviewedPage.jsx";
 import { CompaniesPage } from "../../features/companies/CompaniesPage.jsx";
+import { CreatorProfilePage } from "../../features/creators/CreatorProfilePage.jsx";
 
 function FullPageLoader() {
   return (
@@ -39,6 +40,8 @@ export function AppRouter() {
         <Route index element={<ReviewQueuePage />} />
         <Route path="reviewed" element={<ReviewedPage />} />
         <Route path="companies" element={<CompaniesPage />} />
+        <Route path="creators/:creatorId" element={<CreatorProfilePage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
   );

@@ -2,11 +2,32 @@ import { getSupabaseClient } from "./supabaseClientFactory.js";
 
 /**
  * Every query here relies on RLS to scope results to the signed-in KAM's own
- * assigned companies (see campaign_applications_update_by_kam /
- * campaigns_select_by_kam / kam_company_assignments_select_own in
- * connectiqo_web-portal's supabase/migrations/20261212000000_add_kam.sql) —
- * there's no client-side "my companies" filter to get wrong or bypass.
+ * assigned companies (campaign_applications_select / campaigns_select_by_kam /
+ * kam_company_assignments_select_own, all gated on an *active* KAM) — there's
+ * no client-side "my companies" filter to get wrong or bypass.
+ *
+ * Column lists are explicit on purpose: mentor_profiles also holds payout
+ * details (bank_account, ifsc, upi_id …) that a KAM must never load.
  */
+
+const CAMPAIGN_COLUMNS =
+  "id, title, brand_id, description, objectives, content_type, target_audience, platforms, video_duration_seconds, " +
+  "eligibility_criteria, min_followers, budget_per_winner, winner_count, content_usage_rights, category, location, application_deadline, " +
+  "submission_deadline, status, cover_image_url";
+
+const PROFILE_COLUMNS = "id, name, username, email, avatar_url, created_at";
+
+const CREATOR_COLUMNS =
+  "id, specialization, bio, experience_years, rating, total_sessions, category, cover_image_url, location, website, " +
+  "linkedin_url, twitter_url, x_url, instagram_url, youtube_url, skills, profile_completeness";
+
+const APPLICATION_COLUMNS =
+  "id, campaign_id, creator_id, pitch, status, kam_review_status, kam_reviewed_by, applied_at, decided_at, kam_reviewed_at";
+
+const VIDEO_COLUMNS = "id, mentor_id, title, description, video_url, thumbnail_url, created_at";
+
+const byId = (rows) => Object.fromEntries((rows || []).map((r) => [r.id, r]));
+const unique = (values) => [...new Set(values.filter(Boolean))];
 
 /** Companies currently assigned to the signed-in KAM. */
 export async function listMyCompanies(config) {
@@ -21,91 +42,165 @@ export async function listMyCompanies(config) {
 
   const { data: brands, error: brandsError } = await supabase
     .from("brand_profiles")
-    .select("id, company_name")
+    .select("id, company_name, logo_url, industry, website")
     .in("id", companyIds);
   if (brandsError) throw brandsError;
 
-  const nameById = Object.fromEntries((brands || []).map((b) => [b.id, b.company_name]));
+  const brandById = byId(brands);
   return assignments.map((a) => ({
     companyId: a.company_id,
-    companyName: nameById[a.company_id] || "Unknown company",
+    companyName: brandById[a.company_id]?.company_name || "Unknown company",
+    logoUrl: brandById[a.company_id]?.logo_url || null,
+    industry: brandById[a.company_id]?.industry || null,
+    website: brandById[a.company_id]?.website || null,
     assignedAt: a.assigned_at,
   }));
 }
 
-const APPLICATION_COLUMNS =
-  "id, campaign_id, creator_id, pitch, status, kam_review_status, applied_at, decided_at, kam_reviewed_at";
-
 /** Applications still awaiting this KAM's review, oldest first (first come, first reviewed). */
 export async function listPendingApplications(config) {
   const supabase = getSupabaseClient(config);
-  const { data: applications, error } = await supabase
+  const { data, error } = await supabase
     .from("campaign_applications")
     .select(APPLICATION_COLUMNS)
     .eq("kam_review_status", "pending")
     .order("applied_at", { ascending: true });
   if (error) throw error;
-
-  return enrichApplications(config, applications || []);
+  return enrichApplications(config, data || []);
 }
 
-/** Applications this KAM has already approved or rejected, newest decision first. */
+/** Applications already approved or rejected, newest decision first. */
 export async function listReviewedApplications(config) {
   const supabase = getSupabaseClient(config);
-  const { data: applications, error } = await supabase
+  const { data, error } = await supabase
     .from("campaign_applications")
     .select(APPLICATION_COLUMNS)
     .neq("kam_review_status", "pending")
-    .order("kam_reviewed_at", { ascending: false })
+    .order("kam_reviewed_at", { ascending: false, nullsFirst: false })
     .limit(200);
   if (error) throw error;
-
-  return enrichApplications(config, applications || []);
+  return enrichApplications(config, data || []);
 }
 
+/**
+ * Joins each application with its campaign, company, creator and creator
+ * profile in a handful of batched queries (no N+1).
+ */
 async function enrichApplications(config, applications) {
   if (!applications.length) return [];
   const supabase = getSupabaseClient(config);
 
-  const campaignIds = [...new Set(applications.map((a) => a.campaign_id))];
-  const creatorIds = [...new Set(applications.map((a) => a.creator_id))];
+  const campaignIds = unique(applications.map((a) => a.campaign_id));
+  const creatorIds = unique(applications.map((a) => a.creator_id));
 
-  const [{ data: campaigns, error: campaignsError }, { data: creators, error: creatorsError }, { data: mentorStats }] =
-    await Promise.all([
-      supabase.from("campaigns").select("id, title, brand_id, budget_per_winner").in("id", campaignIds),
-      supabase.from("profiles").select("id, name, email, avatar_url").in("id", creatorIds),
-      supabase.from("mentor_profiles").select("id, rating, total_sessions").in("id", creatorIds),
-    ]);
-  if (campaignsError) throw campaignsError;
-  if (creatorsError) throw creatorsError;
+  const [campaignsRes, profilesRes, creatorsRes, videosRes] = await Promise.all([
+    supabase.from("campaigns").select(CAMPAIGN_COLUMNS).in("id", campaignIds),
+    supabase.from("profiles").select(PROFILE_COLUMNS).in("id", creatorIds),
+    supabase.from("mentor_profiles").select(CREATOR_COLUMNS).in("id", creatorIds),
+    supabase.from("mentor_videos").select("mentor_id").in("mentor_id", creatorIds),
+  ]);
+  if (campaignsRes.error) throw campaignsRes.error;
+  if (profilesRes.error) throw profilesRes.error;
+  // A creator without a mentor profile or videos is still reviewable.
 
-  const brandIds = [...new Set((campaigns || []).map((c) => c.brand_id))];
+  const brandIds = unique((campaignsRes.data || []).map((c) => c.brand_id));
   const { data: brands, error: brandsError } = brandIds.length
-    ? await supabase.from("brand_profiles").select("id, company_name").in("id", brandIds)
+    ? await supabase.from("brand_profiles").select("id, company_name, logo_url").in("id", brandIds)
     : { data: [], error: null };
   if (brandsError) throw brandsError;
 
-  const campaignById = Object.fromEntries((campaigns || []).map((c) => [c.id, c]));
-  const creatorById = Object.fromEntries((creators || []).map((c) => [c.id, c]));
-  const brandById = Object.fromEntries((brands || []).map((b) => [b.id, b]));
-  const statsById = Object.fromEntries((mentorStats || []).map((m) => [m.id, m]));
+  const campaignById = byId(campaignsRes.data);
+  const profileById = byId(profilesRes.data);
+  const creatorById = byId(creatorsRes.data);
+  const brandById = byId(brands);
+  const videoCount = {};
+  for (const v of videosRes.data || []) videoCount[v.mentor_id] = (videoCount[v.mentor_id] || 0) + 1;
 
   return applications.map((app) => {
-    const campaign = campaignById[app.campaign_id];
-    const creator = creatorById[app.creator_id];
-    const stats = statsById[app.creator_id];
+    const campaign = campaignById[app.campaign_id] || null;
+    const brand = brandById[campaign?.brand_id];
     return {
       ...app,
-      campaignTitle: campaign?.title || "Unknown campaign",
-      budgetPerWinner: campaign?.budget_per_winner ?? null,
-      companyName: brandById[campaign?.brand_id]?.company_name || "Unknown company",
-      creatorName: creator?.name || "Unknown creator",
-      creatorEmail: creator?.email || null,
-      creatorAvatarUrl: creator?.avatar_url || null,
-      creatorRating: stats?.rating ?? null,
-      creatorTotalSessions: stats?.total_sessions ?? null,
+      campaign,
+      companyId: campaign?.brand_id || null,
+      companyName: brand?.company_name || "Unknown company",
+      companyLogoUrl: brand?.logo_url || null,
+      creator: toCreator(profileById[app.creator_id], creatorById[app.creator_id], videoCount[app.creator_id] || 0),
     };
   });
+}
+
+function toCreator(profile, details, videoCount = 0) {
+  return {
+    id: profile?.id || details?.id || null,
+    name: profile?.name || "Unknown creator",
+    username: profile?.username || null,
+    email: profile?.email || null,
+    avatarUrl: profile?.avatar_url || null,
+    memberSince: profile?.created_at || null,
+    headline: details?.specialization || null,
+    bio: details?.bio || null,
+    category: details?.category || null,
+    skills: details?.skills || [],
+    location: details?.location || null,
+    experienceYears: details?.experience_years ?? null,
+    rating: details?.rating ?? null,
+    totalSessions: details?.total_sessions ?? 0,
+    coverImageUrl: details?.cover_image_url || null,
+    completeness: details?.profile_completeness ?? null,
+    socials: {
+      instagram: details?.instagram_url || null,
+      youtube: details?.youtube_url || null,
+      x: details?.x_url || details?.twitter_url || null,
+      linkedin: details?.linkedin_url || null,
+      website: details?.website || null,
+    },
+    videoCount,
+  };
+}
+
+/**
+ * Everything a KAM can see about one creator: profile, portfolio videos,
+ * session reviews, and their applications to *this KAM's* companies
+ * (RLS hides applications to other brands).
+ */
+export async function getCreatorProfile(config, creatorId) {
+  const supabase = getSupabaseClient(config);
+
+  const [profileRes, detailsRes, videosRes, reviewsRes, appsRes] = await Promise.all([
+    supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", creatorId).maybeSingle(),
+    supabase.from("mentor_profiles").select(CREATOR_COLUMNS).eq("id", creatorId).maybeSingle(),
+    supabase.from("mentor_videos").select(VIDEO_COLUMNS).eq("mentor_id", creatorId).order("position", { ascending: true }),
+    supabase
+      .from("reviews")
+      .select("id, rating, comment, created_at")
+      .eq("mentor_id", creatorId)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    supabase.from("campaign_applications").select(APPLICATION_COLUMNS).eq("creator_id", creatorId).order("applied_at", { ascending: false }),
+  ]);
+  if (profileRes.error) throw profileRes.error;
+  if (!profileRes.data) return null;
+  if (appsRes.error) throw appsRes.error;
+
+  return {
+    creator: toCreator(profileRes.data, detailsRes.data, (videosRes.data || []).length),
+    videos: videosRes.data || [],
+    reviews: reviewsRes.data || [],
+    applications: await enrichApplications(config, appsRes.data || []),
+  };
+}
+
+/** Portfolio videos for one creator (used lazily by the review panel). */
+export async function listCreatorVideos(config, creatorId) {
+  const { data, error } = await getSupabaseClient(config)
+    .from("mentor_videos")
+    .select(VIDEO_COLUMNS)
+    .eq("mentor_id", creatorId)
+    .order("position", { ascending: true })
+    .limit(6);
+  if (error) throw error;
+  return data || [];
 }
 
 /**
@@ -114,12 +209,11 @@ async function enrichApplications(config, applications) {
  * kam_reviewed_at on the server and refuses any other column change by a KAM.
  */
 export async function reviewApplication(config, applicationId, decision) {
-  const supabase = getSupabaseClient(config);
-  const { data, error } = await supabase
+  const { data, error } = await getSupabaseClient(config)
     .from("campaign_applications")
     .update({ kam_review_status: decision })
     .eq("id", applicationId)
-    .select()
+    .select("id, kam_review_status, kam_reviewed_at")
     .single();
   if (error) throw error;
   return data;

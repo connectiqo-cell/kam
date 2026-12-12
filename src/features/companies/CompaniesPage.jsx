@@ -1,62 +1,100 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useEnvironment } from "../../app/providers/EnvironmentProvider.jsx";
-import { useToast } from "../../app/providers/ToastProvider.jsx";
-import { listMyCompanies } from "../../services/kamApi.js";
+import { listMyCompanies, listPendingApplications } from "../../services/kamApi.js";
+import { formatDate } from "../../lib/format.js";
+import { Avatar, Icon, safeUrl } from "../creators/CreatorParts.jsx";
 
 export function CompaniesPage() {
   const { config } = useEnvironment();
-  const { addToast } = useToast();
   const [companies, setCompanies] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [pendingByCompany, setPendingByCompany] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError("");
     try {
-      setCompanies(await listMyCompanies(config));
+      const [list, pending] = await Promise.all([listMyCompanies(config), listPendingApplications(config)]);
+      const counts = {};
+      for (const a of pending) counts[a.companyId] = (counts[a.companyId] || 0) + 1;
+      setCompanies(list);
+      setPendingByCompany(counts);
     } catch (err) {
-      addToast(err.message || "Failed to load companies", "error");
+      setError(err.message || "Failed to load companies");
     } finally {
       setLoading(false);
     }
-  }, [config, addToast]);
+  }, [config]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   return (
-    <div>
-      <div className="d-flex align-items-center justify-content-between mb-3">
+    <div className="kam-page">
+      <div className="kam-page-head">
         <div>
-          <h4 className="mb-0">My Companies</h4>
-          <div className="text-muted small">Companies currently assigned to you by an admin.</div>
+          <h1 className="kam-page-title">My Companies</h1>
+          <div className="kam-muted">Brands assigned to you. You review every creator who applies to their campaigns.</div>
         </div>
-        <button className="btn btn-outline-primary btn-sm" onClick={load} disabled={loading}>Refresh</button>
+        <button type="button" className="btn kam-btn-ghost btn-sm" onClick={load} disabled={loading}>
+          <Icon name="refresh" size={16} /> Refresh
+        </button>
       </div>
 
-      {loading ? (
-        <div className="d-flex align-items-center gap-2 text-muted py-3">
-          <div className="spinner-border spinner-border-sm" role="status" />
-          <span>Loading…</span>
+      {error ? (
+        <div className="kam-card kam-empty">
+          <div>{error}</div>
+          <button type="button" className="btn kam-btn-primary btn-sm" onClick={load}>
+            Try again
+          </button>
+        </div>
+      ) : loading ? (
+        <div className="kam-card kam-empty">
+          <span className="spinner-border spinner-border-sm" aria-hidden="true" /> Loading…
         </div>
       ) : companies.length === 0 ? (
-        <div className="kam-card p-4 text-center text-muted">No companies assigned to you yet — ask an admin.</div>
+        <div className="kam-card kam-empty">
+          <Icon name="business" size={36} className="kam-muted" />
+          <div>No companies assigned to you yet. Ask an admin.</div>
+        </div>
       ) : (
-        <div className="kam-card p-3">
-          <table className="table table-sm table-hover align-middle mb-0">
-            <thead>
-              <tr>
-                <th>Company</th>
-                <th>Assigned</th>
-              </tr>
-            </thead>
-            <tbody>
-              {companies.map((c) => (
-                <tr key={c.companyId}>
-                  <td className="fw-semibold">{c.companyName}</td>
-                  <td className="text-muted small">{new Date(c.assignedAt).toLocaleDateString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="kam-company-grid">
+          {companies.map((c) => {
+            const pending = pendingByCompany[c.companyId] || 0;
+            const site = safeUrl(c.website);
+            return (
+              <div key={c.companyId} className="kam-card kam-company">
+                <div className="kam-company__head">
+                  <Avatar src={c.logoUrl} name={c.companyName} size={44} />
+                  <div>
+                    <div className="kam-company__name">{c.companyName}</div>
+                    <div className="kam-muted small">
+                      {c.industry || "Industry not set"} · assigned {formatDate(c.assignedAt)}
+                    </div>
+                  </div>
+                </div>
+                <div className="kam-company__foot">
+                  {pending ? (
+                    <Link to={`/?company=${c.companyId}`} className="btn kam-btn-primary btn-sm">
+                      Review {pending} pending
+                    </Link>
+                  ) : (
+                    <span className="kam-text-success small">
+                      <Icon name="task_alt" size={16} /> All caught up
+                    </span>
+                  )}
+                  {site ? (
+                    <a href={site} target="_blank" rel="noopener noreferrer" className="kam-link-btn small">
+                      Website <Icon name="open_in_new" size={13} />
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

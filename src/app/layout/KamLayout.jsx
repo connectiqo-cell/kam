@@ -28,8 +28,8 @@ export function KamLayout() {
           ))}
         </nav>
         <div className="kam-topbar__user">
-          <span className="text-muted small">{session?.user?.email}</span>
-          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={logout}>
+          <span className="kam-muted small">{session?.user?.email}</span>
+          <button type="button" className="btn btn-sm kam-btn-ghost" onClick={logout}>
             Sign out
           </button>
         </div>
