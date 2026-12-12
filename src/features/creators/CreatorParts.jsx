@@ -1,4 +1,4 @@
-import { formatDate } from "../../lib/format.js";
+import { BRAND_STATUS, formatDate } from "../../lib/format.js";
 
 const capitalize = (s) => s.replace(/(^|[\s,])(\p{L})/gu, (m, sep, ch) => sep + ch.toUpperCase());
 
@@ -224,4 +224,12 @@ export function Section({ title, aside, children }) {
       {children}
     </section>
   );
+}
+
+/** Where an application stands: KAM decision first, then the brand's. */
+export function DecisionBadge({ application }) {
+  if (application.kam_review_status === "pending") return <span className="kam-badge kam-badge--warning">Awaiting KAM review</span>;
+  if (application.kam_review_status === "rejected") return <span className="kam-badge kam-badge--danger">Rejected by KAM</span>;
+  const brand = BRAND_STATUS[application.status] || BRAND_STATUS.pending;
+  return <span className={`kam-badge kam-badge--${brand.tone}`}>{brand.label}</span>;
 }

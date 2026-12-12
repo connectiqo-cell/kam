@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useEnvironment } from "../../app/providers/EnvironmentProvider.jsx";
 import { useToast } from "../../app/providers/ToastProvider.jsx";
 import { listPendingApplications, reviewApplication } from "../../services/kamApi.js";
 import { timeAgo } from "../../lib/format.js";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog.jsx";
-import { Avatar, Icon } from "../creators/CreatorParts.jsx";
-import { ApplicationDetail, VerdictChip } from "./ApplicationDetail.jsx";
+import { Avatar, Icon, safeUrl } from "../creators/CreatorParts.jsx";
+import { ApplicationDetail, CampaignCard, VerdictChip } from "./ApplicationDetail.jsx";
+import { Modal } from "../../components/common/Modal.jsx";
+import { formatMoney, formatNumber } from "../../lib/format.js";
 import { buildFitChecks, fitVerdict, summarizeChecks } from "./fitCheck.js";
 
 const isTyping = (el) => el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
@@ -22,6 +24,7 @@ export function ReviewQueuePage() {
   const [pending, setPending] = useState(null); // { application, decision } awaiting confirmation
   const [deciding, setDeciding] = useState(false);
   const [decidedCount, setDecidedCount] = useState(0);
+  const [briefOpen, setBriefOpen] = useState(false);
 
   const query = params.get("q") || "";
   const company = params.get("company") || "";
@@ -69,10 +72,25 @@ export function ReviewQueuePage() {
     const map = new Map();
     for (const a of applications) {
       if (company && a.companyId !== company) continue;
-      if (a.campaign) map.set(a.campaign.id, { title: a.campaign.title, count: (map.get(a.campaign.id)?.count || 0) + 1 });
+      if (!a.campaign) continue;
+      const entry = map.get(a.campaign.id) || { campaign: a.campaign, title: a.campaign.title, companyName: a.companyName, companyLogoUrl: a.companyLogoUrl, count: 0 };
+      entry.count += 1;
+      map.set(a.campaign.id, entry);
     }
     return [...map];
   }, [applications, company]);
+
+  // Campaign shown once at the top of the list: the filtered one, or the only one there is.
+  const activeCampaignId = campaignId || (campaigns.length === 1 ? campaigns[0][0] : "");
+  const activeCampaign = campaigns.find(([id]) => id === activeCampaignId)?.[1] || null;
+  const grouped = !activeCampaignId && campaigns.length > 1;
+
+  // Verdicts computed once per load, not on every render.
+  const verdictById = useMemo(() => {
+    const out = {};
+    for (const a of applications) out[a.id] = fitVerdict(summarizeChecks(buildFitChecks(a.campaign, a.creator, a.pitch)));
+    return out;
+  }, [applications]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -86,19 +104,26 @@ export function ReviewQueuePage() {
     });
   }, [applications, query, company, campaignId]);
 
+  // In the grouped view, order by campaign so J/K follows what's on screen.
+  const ordered = useMemo(() => {
+    if (!grouped) return visible;
+    const rank = new Map(campaigns.map(([id], i) => [id, i]));
+    return [...visible].sort((x, y) => (rank.get(x.campaign_id) ?? 999) - (rank.get(y.campaign_id) ?? 999));
+  }, [visible, grouped, campaigns]);
+
   const selectedIndex = Math.max(
     0,
-    visible.findIndex((a) => a.id === selectedId),
+    ordered.findIndex((a) => a.id === selectedId),
   );
-  const selected = visible[selectedIndex] || null;
+  const selected = ordered[selectedIndex] || null;
 
   const select = useCallback((id) => setParam("app", id), [setParam]);
   const move = useCallback(
     (delta) => {
-      const next = visible[selectedIndex + delta];
+      const next = ordered[selectedIndex + delta];
       if (next) select(next.id);
     },
-    [visible, selectedIndex, select],
+    [ordered, selectedIndex, select],
   );
 
   const requestDecision = useCallback((decision) => {
@@ -111,8 +136,8 @@ export function ReviewQueuePage() {
     try {
       await reviewApplication(config, application.id, decision);
       // Move on to the next application in the current view, like an inbox.
-      const index = visible.findIndex((a) => a.id === application.id);
-      const nextUp = visible[index + 1] || visible[index - 1] || null;
+      const index = ordered.findIndex((a) => a.id === application.id);
+      const nextUp = ordered[index + 1] || ordered[index - 1] || null;
       setApplications((prev) => prev.filter((a) => a.id !== application.id));
       select(nextUp?.id || null);
       setDecidedCount((n) => n + 1);
@@ -238,6 +263,7 @@ export function ReviewQueuePage() {
                   ))}
                 </select>
               </div>
+              {activeCampaign ? <CampaignContext entry={activeCampaign} onOpenBrief={() => setBriefOpen(true)} /> : null}
             </div>
 
             <div className="kam-list__items" role="listbox" aria-label="Applications">
@@ -251,12 +277,19 @@ export function ReviewQueuePage() {
                   ) : null}
                 </div>
               ) : (
-                visible.map((a) => {
-                  const s = summarizeChecks(buildFitChecks(a.campaign, a.creator, a.pitch));
+                ordered.map((a, i) => {
                   const active = selected?.id === a.id;
+                  const groupStart = grouped && (i === 0 || ordered[i - 1].campaign_id !== a.campaign_id);
+                  const groupEntry = groupStart ? campaigns.find(([id]) => id === a.campaign_id)?.[1] : null;
                   return (
+                    <Fragment key={a.id}>
+                    {groupStart ? (
+                      <button type="button" className="kam-group-head" onClick={() => setParam("campaign", a.campaign_id)} title="Show only this campaign">
+                        <span className="kam-group-head__title">{a.campaign?.title || "Unknown campaign"}</span>
+                        <span className="kam-group-head__count">{groupEntry?.count}</span>
+                      </button>
+                    ) : null}
                     <button
-                      key={a.id}
                       type="button"
                       role="option"
                       aria-selected={active}
@@ -269,12 +302,15 @@ export function ReviewQueuePage() {
                           <span className="kam-list-item__name">{a.creator.name}</span>
                           <span className="kam-list-item__time">{timeAgo(a.applied_at)}</span>
                         </span>
-                        <span className="kam-list-item__campaign">{a.campaign?.title || "Unknown campaign"}</span>
+                        <span className="kam-list-item__campaign">
+                          {a.creator.headline || a.creator.category || (a.creator.username ? `@${a.creator.username}` : "")}
+                        </span>
                         <span className="kam-list-item__meta">
-                          <VerdictChip verdict={fitVerdict(s)} size="sm" />
+                          <VerdictChip verdict={verdictById[a.id]} size="sm" />
                         </span>
                       </span>
                     </button>
+                    </Fragment>
                   );
                 })
               )}
@@ -290,7 +326,8 @@ export function ReviewQueuePage() {
               key={selected.id}
               application={selected}
               position={selectedIndex + 1}
-              total={visible.length}
+              total={ordered.length}
+              showCampaign={!activeCampaign}
               onPrev={() => move(-1)}
               onNext={() => move(1)}
               onDecide={requestDecision}
@@ -326,6 +363,39 @@ export function ReviewQueuePage() {
         ) : null}
         <p className="kam-muted small mb-0">Once saved, only an admin can change this decision.</p>
       </ConfirmDialog>
+      <Modal open={briefOpen && Boolean(activeCampaign)} onClose={() => setBriefOpen(false)} title="Campaign brief">
+        {activeCampaign ? (
+          <CampaignCard campaign={activeCampaign.campaign} companyName={activeCampaign.companyName} companyLogoUrl={activeCampaign.companyLogoUrl} defaultExpanded />
+        ) : null}
+      </Modal>
+    </div>
+  );
+}
+
+/** The selected campaign, shown once above its applicants. */
+function CampaignContext({ entry, onOpenBrief }) {
+  const c = entry.campaign;
+  const cover = safeUrl(c.cover_image_url);
+  const facts = [
+    c.budget_per_winner != null && `${formatMoney(c.budget_per_winner)} / winner`,
+    c.winner_count && `${c.winner_count} winners`,
+    c.min_followers && `${formatNumber(c.min_followers)}+ followers`,
+  ].filter(Boolean);
+  return (
+    <div className="kam-ctx">
+      <div className="kam-ctx__thumb" style={cover ? { backgroundImage: `url("${encodeURI(cover)}")` } : undefined} />
+      <div className="kam-ctx__body">
+        <div className="kam-ctx__title" title={c.title}>
+          {c.title}
+        </div>
+        <div className="kam-ctx__meta">
+          {entry.companyName} · {entry.count} applicant{entry.count === 1 ? "" : "s"}
+        </div>
+        {facts.length ? <div className="kam-ctx__facts">{facts.join(" · ")}</div> : null}
+        <button type="button" className="kam-link-btn kam-ctx__brief" onClick={onOpenBrief}>
+          View brief <Icon name="north_east" size={13} />
+        </button>
+      </div>
     </div>
   );
 }

@@ -66,7 +66,7 @@ export async function listPendingApplications(config) {
     .eq("kam_review_status", "pending")
     .order("applied_at", { ascending: true });
   if (error) throw error;
-  return enrichApplications(config, data || []);
+  return enrichApplications(config, data || [], { withHistory: true });
 }
 
 /** Applications already approved or rejected, newest decision first. */
@@ -84,48 +84,84 @@ export async function listReviewedApplications(config) {
 
 /**
  * Joins each application with its campaign, company, creator and creator
- * profile in a handful of batched queries (no N+1).
+ * profile in a handful of batched queries (no N+1), however many
+ * applications there are. Each campaign is fetched once even if 100
+ * creators applied to it.
+ *
+ * withHistory also loads, in the same batch, each creator's portfolio
+ * videos, session reviews and other applications to this KAM's companies,
+ * so selecting an application in the queue needs no further requests.
  */
-async function enrichApplications(config, applications) {
+async function enrichApplications(config, applications, { withHistory = false } = {}) {
   if (!applications.length) return [];
   const supabase = getSupabaseClient(config);
 
-  const campaignIds = unique(applications.map((a) => a.campaign_id));
   const creatorIds = unique(applications.map((a) => a.creator_id));
 
-  const [campaignsRes, profilesRes, creatorsRes, videosRes] = await Promise.all([
-    supabase.from("campaigns").select(CAMPAIGN_COLUMNS).in("id", campaignIds),
+  const [profilesRes, creatorsRes, videosRes, reviewsRes, historyRes] = await Promise.all([
     supabase.from("profiles").select(PROFILE_COLUMNS).in("id", creatorIds),
     supabase.from("mentor_profiles").select(CREATOR_COLUMNS).in("id", creatorIds),
-    supabase.from("mentor_videos").select("mentor_id").in("mentor_id", creatorIds),
+    withHistory
+      ? supabase.from("mentor_videos").select(VIDEO_COLUMNS).in("mentor_id", creatorIds).order("position", { ascending: true })
+      : supabase.from("mentor_videos").select("mentor_id").in("mentor_id", creatorIds),
+    withHistory
+      ? supabase.from("reviews").select("id, mentor_id, rating, comment, created_at").in("mentor_id", creatorIds).order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] }),
+    withHistory
+      ? supabase.from("campaign_applications").select(APPLICATION_COLUMNS).in("creator_id", creatorIds).order("applied_at", { ascending: false })
+      : Promise.resolve({ data: [] }),
   ]);
-  if (campaignsRes.error) throw campaignsRes.error;
   if (profilesRes.error) throw profilesRes.error;
-  // A creator without a mentor profile or videos is still reviewable.
+  // A creator without a mentor profile, videos, reviews or history is still reviewable.
 
-  const brandIds = unique((campaignsRes.data || []).map((c) => c.brand_id));
+  const history = historyRes.data || [];
+  const campaignIds = unique([...applications, ...history].map((a) => a.campaign_id));
+  const { data: campaigns, error: campaignsError } = await supabase.from("campaigns").select(CAMPAIGN_COLUMNS).in("id", campaignIds);
+  if (campaignsError) throw campaignsError;
+
+  const brandIds = unique((campaigns || []).map((c) => c.brand_id));
   const { data: brands, error: brandsError } = brandIds.length
     ? await supabase.from("brand_profiles").select("id, company_name, logo_url").in("id", brandIds)
     : { data: [], error: null };
   if (brandsError) throw brandsError;
 
-  const campaignById = byId(campaignsRes.data);
+  const campaignById = byId(campaigns);
   const profileById = byId(profilesRes.data);
   const creatorById = byId(creatorsRes.data);
   const brandById = byId(brands);
-  const videoCount = {};
-  for (const v of videosRes.data || []) videoCount[v.mentor_id] = (videoCount[v.mentor_id] || 0) + 1;
+  const group = (rows, key) => {
+    const out = {};
+    for (const r of rows || []) (out[r[key]] ||= []).push(r);
+    return out;
+  };
+  const videosBy = group(videosRes.data, "mentor_id");
+  const reviewsBy = group(reviewsRes.data, "mentor_id");
+  const historyBy = group(history, "creator_id");
+
+  const companyOf = (campaign) => brandById[campaign?.brand_id];
 
   return applications.map((app) => {
     const campaign = campaignById[app.campaign_id] || null;
-    const brand = brandById[campaign?.brand_id];
+    const brand = companyOf(campaign);
+    const creator = toCreator(profileById[app.creator_id], creatorById[app.creator_id], (videosBy[app.creator_id] || []).length);
+    if (withHistory) {
+      creator.videos = videosBy[app.creator_id] || [];
+      creator.reviews = reviewsBy[app.creator_id] || [];
+      creator.history = (historyBy[app.creator_id] || [])
+        .filter((h) => h.id !== app.id)
+        .map((h) => ({
+          ...h,
+          campaignTitle: campaignById[h.campaign_id]?.title || "Unknown campaign",
+          companyName: companyOf(campaignById[h.campaign_id])?.company_name || "Unknown company",
+        }));
+    }
     return {
       ...app,
       campaign,
       companyId: campaign?.brand_id || null,
       companyName: brand?.company_name || "Unknown company",
       companyLogoUrl: brand?.logo_url || null,
-      creator: toCreator(profileById[app.creator_id], creatorById[app.creator_id], videoCount[app.creator_id] || 0),
+      creator,
     };
   });
 }
@@ -189,18 +225,6 @@ export async function getCreatorProfile(config, creatorId) {
     reviews: reviewsRes.data || [],
     applications: await enrichApplications(config, appsRes.data || []),
   };
-}
-
-/** Portfolio videos for one creator (used lazily by the review panel). */
-export async function listCreatorVideos(config, creatorId) {
-  const { data, error } = await getSupabaseClient(config)
-    .from("mentor_videos")
-    .select(VIDEO_COLUMNS)
-    .eq("mentor_id", creatorId)
-    .order("position", { ascending: true })
-    .limit(6);
-  if (error) throw error;
-  return data || [];
 }
 
 /**

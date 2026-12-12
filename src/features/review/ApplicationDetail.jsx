@@ -1,9 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { useEnvironment } from "../../app/providers/EnvironmentProvider.jsx";
-import { listCreatorVideos } from "../../services/kamApi.js";
+import { useMemo, useState } from "react";
 import { formatDate, formatDateTime, formatMoney, formatNumber, timeAgo } from "../../lib/format.js";
-import { Avatar, CreatorHero, Icon, VideoGrid, safeUrl } from "../creators/CreatorParts.jsx";
+import { Avatar, CreatorHero, DecisionBadge, Icon, VideoGrid, safeUrl } from "../creators/CreatorParts.jsx";
 import { buildFitChecks, fitVerdict, summarizeChecks } from "./fitCheck.js";
 
 const CHECK_ICON = { pass: "check", fail: "close", manual: "priority_high", info: "info" };
@@ -59,8 +56,8 @@ export function FitScorecard({ checks }) {
 }
 
 /** The campaign the creator applied to, as a card with its cover image. */
-export function CampaignCard({ campaign, companyName, companyLogoUrl }) {
-  const [expanded, setExpanded] = useState(false);
+export function CampaignCard({ campaign, companyName, companyLogoUrl, defaultExpanded = false }) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
   if (!campaign) return <div className="kam-soft-empty">Campaign details unavailable.</div>;
 
   const chips = [
@@ -123,25 +120,79 @@ export function CampaignCard({ campaign, companyName, companyLogoUrl }) {
   );
 }
 
-/** Right-hand panel of the review queue: everything needed to decide one application. */
-export function ApplicationDetail({ application, position, total, onPrev, onNext, onDecide, deciding }) {
-  const { config } = useEnvironment();
+function TrackRecord({ creator }) {
+  const history = creator.history || [];
+  const reviews = creator.reviews || [];
+  const forwarded = history.filter((h) => h.kam_review_status === "approved").length;
+  const accepted = history.filter((h) => h.kam_review_status === "approved" && h.status === "accepted").length;
+  const avg = reviews.length ? reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) / reviews.length : null;
+
+  return (
+    <section className="kam-track">
+      <h3 className="kam-block__title">Track record</h3>
+      <div className="kam-track__stats">
+        <div>
+          <strong>{history.length}</strong>
+          <span>Other applications</span>
+        </div>
+        <div>
+          <strong>{forwarded}</strong>
+          <span>Forwarded</span>
+        </div>
+        <div>
+          <strong>{accepted}</strong>
+          <span>Accepted by brand</span>
+        </div>
+      </div>
+
+      {history.length ? (
+        <ul className="kam-track__list">
+          {history.slice(0, 5).map((h) => (
+            <li key={h.id}>
+              <div className="kam-track__title">{h.campaignTitle}</div>
+              <div className="kam-track__meta">
+                {h.companyName} · {formatDate(h.applied_at)}
+              </div>
+              <DecisionBadge application={h} />
+            </li>
+          ))}
+          {history.length > 5 ? <li className="kam-muted small">+{history.length - 5} more</li> : null}
+        </ul>
+      ) : (
+        <div className="kam-soft-empty">First application to your brands.</div>
+      )}
+
+      <div className="kam-track__reviews">
+        <div className="kam-track__reviews-head">
+          <span>Session reviews</span>
+          {avg != null ? (
+            <span>
+              <span className="kam-star">★</span> {avg.toFixed(1)} · {reviews.length}
+            </span>
+          ) : (
+            <span className="kam-muted">None yet</span>
+          )}
+        </div>
+        {reviews.slice(0, 2).map((r) =>
+          r.comment ? (
+            <blockquote key={r.id} className="kam-track__review">
+              “{r.comment}”<span className="kam-muted"> · {formatDate(r.created_at)}</span>
+            </blockquote>
+          ) : null,
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Right-hand panel of the review queue: everything needed to decide one
+ * application. All data arrives with the queue, so switching between
+ * applications makes no network requests.
+ */
+export function ApplicationDetail({ application, position, total, onPrev, onNext, onDecide, deciding, showCampaign }) {
   const { creator, campaign } = application;
-  const [videos, setVideos] = useState({ creatorId: null, items: [] });
-
-  useEffect(() => {
-    if (!creator.id || !creator.videoCount) return;
-    let cancelled = false;
-    listCreatorVideos(config, creator.id)
-      .then((items) => !cancelled && setVideos({ creatorId: creator.id, items }))
-      .catch(() => !cancelled && setVideos({ creatorId: creator.id, items: [] }));
-    return () => {
-      cancelled = true;
-    };
-  }, [config, creator.id, creator.videoCount]);
-
   const checks = useMemo(() => buildFitChecks(campaign, creator, application.pitch), [campaign, creator, application.pitch]);
-  const shownVideos = videos.creatorId === creator.id ? videos.items : [];
   const pitch = (application.pitch || "").trim();
 
   return (
@@ -174,40 +225,35 @@ export function ApplicationDetail({ application, position, total, onPrev, onNext
       </header>
 
       <div className="kam-detail__scroll">
-        <CreatorHero
-          creator={creator}
-          actions={
-            <Link to={`/creators/${creator.id}`} className="btn kam-btn-ghost btn-sm">
-              View full profile <Icon name="arrow_forward" size={16} />
-            </Link>
-          }
-        />
+        <CreatorHero creator={creator} />
 
         <div className="kam-detail__grid">
           <div className="kam-detail__main">
             <section className="kam-quote">
               <div className="kam-quote__label">
-                Pitch for <strong>{campaign?.title || "this campaign"}</strong>
+                {showCampaign ? (
+                  <>
+                    Pitch for <strong>{campaign?.title || "this campaign"}</strong> · {application.companyName}
+                  </>
+                ) : (
+                  "Pitch"
+                )}
               </div>
-              {pitch ? (
-                <blockquote className="kam-quote__text">{pitch}</blockquote>
-              ) : (
-                <div className="kam-soft-empty">No pitch written.</div>
-              )}
+              {pitch ? <blockquote className="kam-quote__text">{pitch}</blockquote> : <div className="kam-soft-empty">No pitch written.</div>}
             </section>
 
             <FitScorecard checks={checks} />
 
             <section className="kam-block">
               <h3 className="kam-block__title">
-                Portfolio{creator.videoCount ? <span className="kam-block__count">{creator.videoCount}</span> : null}
+                Past work{creator.videos?.length ? <span className="kam-block__count">{creator.videos.length}</span> : null}
               </h3>
-              <VideoGrid videos={shownVideos} emptyText={creator.videoCount ? "Loading videos…" : "No portfolio videos on Connectiqo yet."} />
+              <VideoGrid videos={creator.videos} emptyText="No portfolio videos on Connectiqo yet. Check their linked accounts above." />
             </section>
           </div>
 
           <aside className="kam-detail__side">
-            <CampaignCard campaign={campaign} companyName={application.companyName} companyLogoUrl={application.companyLogoUrl} />
+            <TrackRecord creator={creator} />
             {creator.skills?.length ? (
               <section className="kam-block">
                 <h3 className="kam-block__title">Skills</h3>

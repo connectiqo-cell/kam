@@ -4,8 +4,7 @@ import { useAuth } from "../../app/providers/AuthProvider.jsx";
 import { useEnvironment } from "../../app/providers/EnvironmentProvider.jsx";
 import { listReviewedApplications } from "../../services/kamApi.js";
 import { formatDateTime, timeAgo } from "../../lib/format.js";
-import { Avatar, Icon } from "../creators/CreatorParts.jsx";
-import { DecisionBadge } from "../creators/CreatorProfilePage.jsx";
+import { Avatar, DecisionBadge, Icon } from "../creators/CreatorParts.jsx";
 
 const TABS = [
   { key: "all", label: "All" },

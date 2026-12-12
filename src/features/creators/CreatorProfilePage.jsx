@@ -2,15 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useEnvironment } from "../../app/providers/EnvironmentProvider.jsx";
 import { getCreatorProfile } from "../../services/kamApi.js";
-import { BRAND_STATUS, formatDate } from "../../lib/format.js";
-import { CreatorHero, Icon, VideoGrid } from "./CreatorParts.jsx";
-
-export function DecisionBadge({ application }) {
-  if (application.kam_review_status === "pending") return <span className="kam-badge kam-badge--warning">Awaiting your review</span>;
-  if (application.kam_review_status === "rejected") return <span className="kam-badge kam-badge--danger">Rejected by KAM</span>;
-  const brand = BRAND_STATUS[application.status] || BRAND_STATUS.pending;
-  return <span className={`kam-badge kam-badge--${brand.tone}`}>{brand.label}</span>;
-}
+import { formatDate } from "../../lib/format.js";
+import { CreatorHero, DecisionBadge, Icon, VideoGrid } from "./CreatorParts.jsx";
 
 /**
  * Everything a KAM can see about one creator. Applications are limited (by
