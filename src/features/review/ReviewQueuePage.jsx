@@ -6,8 +6,8 @@ import { listPendingApplications, reviewApplication } from "../../services/kamAp
 import { timeAgo } from "../../lib/format.js";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog.jsx";
 import { Avatar, Icon } from "../creators/CreatorParts.jsx";
-import { ApplicationDetail, FitPills } from "./ApplicationDetail.jsx";
-import { buildFitChecks, summarizeChecks } from "./fitCheck.js";
+import { ApplicationDetail, VerdictChip } from "./ApplicationDetail.jsx";
+import { buildFitChecks, fitVerdict, summarizeChecks } from "./fitCheck.js";
 
 const isTyping = (el) => el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 
@@ -271,7 +271,7 @@ export function ReviewQueuePage() {
                         </span>
                         <span className="kam-list-item__campaign">{a.campaign?.title || "Unknown campaign"}</span>
                         <span className="kam-list-item__meta">
-                          <FitPills summary={s} />
+                          <VerdictChip verdict={fitVerdict(s)} size="sm" />
                         </span>
                       </span>
                     </button>

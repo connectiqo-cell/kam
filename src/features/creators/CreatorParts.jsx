@@ -10,30 +10,23 @@ export function Icon({ name, size = 18, className = "" }) {
   );
 }
 
-export function Avatar({ src, name, size = 44 }) {
+export function Avatar({ src, name, size = 44, ring = false }) {
   const initials = (name || "?")
     .split(/\s+/)
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase())
     .join("");
+  const cls = `kam-avatar${ring ? " kam-avatar--ring" : ""}`;
   return src ? (
-    <img src={src} alt="" width={size} height={size} className="kam-avatar" loading="lazy" />
+    <img src={src} alt="" width={size} height={size} className={cls} loading="lazy" />
   ) : (
-    <div className="kam-avatar kam-avatar--initials" style={{ width: size, height: size, fontSize: size * 0.38 }}>
+    <div className={`${cls} kam-avatar--initials`} style={{ width: size, height: size, fontSize: size * 0.36 }}>
       {initials || "?"}
     </div>
   );
 }
 
-const SOCIALS = [
-  { key: "instagram", label: "Instagram", icon: "photo_camera" },
-  { key: "youtube", label: "YouTube", icon: "smart_display" },
-  { key: "x", label: "X", icon: "alternate_email" },
-  { key: "linkedin", label: "LinkedIn", icon: "work" },
-  { key: "website", label: "Website", icon: "language" },
-];
-
-function safeUrl(url) {
+export function safeUrl(url) {
   if (!url) return null;
   const withScheme = /^https?:\/\//i.test(url) ? url : `https://${url}`;
   try {
@@ -44,72 +37,163 @@ function safeUrl(url) {
   }
 }
 
-export function SocialLinks({ socials, emptyText = "No social accounts linked" }) {
-  const links = SOCIALS.map((s) => ({ ...s, href: safeUrl(socials?.[s.key]) })).filter((s) => s.href);
-  if (!links.length) return <span className="kam-muted small">{emptyText}</span>;
+/** Small recognisable platform marks, so the KAM spots each account at a glance. */
+export function BrandIcon({ platform, size = 18 }) {
+  const common = { width: size, height: size, viewBox: "0 0 24 24", "aria-hidden": true, focusable: false };
+  switch (platform) {
+    case "instagram":
+      return (
+        <svg {...common}>
+          <defs>
+            <linearGradient id="kam-ig" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" stopColor="#feda75" />
+              <stop offset="0.35" stopColor="#fa7e1e" />
+              <stop offset="0.6" stopColor="#d62976" />
+              <stop offset="1" stopColor="#4f5bd5" />
+            </linearGradient>
+          </defs>
+          <rect x="2" y="2" width="20" height="20" rx="6" fill="url(#kam-ig)" />
+          <circle cx="12" cy="12" r="4.2" fill="none" stroke="#fff" strokeWidth="1.9" />
+          <circle cx="17.3" cy="6.7" r="1.2" fill="#fff" />
+        </svg>
+      );
+    case "youtube":
+      return (
+        <svg {...common}>
+          <rect x="1.5" y="5" width="21" height="14" rx="4" fill="#ff0000" />
+          <path d="M10 9v6l5.2-3z" fill="#fff" />
+        </svg>
+      );
+    case "x":
+      return (
+        <svg {...common}>
+          <path
+            fill="#111"
+            d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24H16.17l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25H8.08l4.71 6.23zm-1.16 17.52h1.83L7.08 4.13H5.12z"
+          />
+        </svg>
+      );
+    case "linkedin":
+      return (
+        <svg {...common}>
+          <rect x="2" y="2" width="20" height="20" rx="4" fill="#0a66c2" />
+          <path fill="#fff" d="M7 10h2.6v7.5H7zM8.3 6.2a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM11.2 10h2.5v1.1c.4-.7 1.3-1.3 2.6-1.3 2.6 0 3.1 1.7 3.1 3.9v3.8h-2.6v-3.4c0-.8 0-1.9-1.2-1.9s-1.4.9-1.4 1.8v3.5h-2.6z" />
+        </svg>
+      );
+    default:
+      return <Icon name="language" size={size} className="kam-muted" />;
+  }
+}
+
+const SOCIALS = [
+  { key: "instagram", label: "Instagram" },
+  { key: "youtube", label: "YouTube" },
+  { key: "x", label: "X" },
+  { key: "linkedin", label: "LinkedIn" },
+  { key: "website", label: "Website" },
+];
+
+export function socialLinks(socials) {
+  return SOCIALS.map((s) => ({ ...s, href: safeUrl(socials?.[s.key]) })).filter((s) => s.href);
+}
+
+/** Large branded buttons: a creator's accounts are the main evidence of reach. */
+export function SocialButtons({ socials }) {
+  const links = socialLinks(socials);
+  if (!links.length) {
+    return (
+      <div className="kam-social-empty">
+        <Icon name="link_off" size={16} /> No social accounts linked on Connectiqo
+      </div>
+    );
+  }
   return (
-    <div className="kam-socials">
+    <div className="kam-social-buttons">
       {links.map((s) => (
-        <a key={s.key} href={s.href} target="_blank" rel="noopener noreferrer" className="kam-chip kam-chip--link">
-          <Icon name={s.icon} size={15} />
-          {s.label}
-          <Icon name="open_in_new" size={12} className="kam-muted" />
+        <a key={s.key} href={s.href} target="_blank" rel="noopener noreferrer" className="kam-social-btn">
+          <BrandIcon platform={s.key} />
+          <span>{s.label}</span>
+          <Icon name="north_east" size={14} className="kam-social-btn__arrow" />
         </a>
       ))}
     </div>
   );
 }
 
-export { safeUrl };
-
-export function RatingText({ rating, sessions }) {
-  if (!sessions && !Number(rating)) return <span className="kam-muted">No sessions yet</span>;
+function StatTiles({ creator }) {
+  const hasRating = Number(creator.rating) > 0 && creator.totalSessions > 0;
+  const tiles = [
+    { label: "Rating", value: hasRating ? `★ ${Number(creator.rating).toFixed(1)}` : "—" },
+    { label: "Sessions", value: creator.totalSessions ?? 0 },
+    {
+      label: "Experience",
+      value: creator.experienceYears != null ? `${Number(creator.experienceYears)} ${Number(creator.experienceYears) === 1 ? "yr" : "yrs"}` : "—",
+    },
+    { label: "Joined", value: creator.memberSince ? formatDate(creator.memberSince) : "—" },
+  ];
   return (
-    <span>
-      <Icon name="star" size={15} className="kam-star" /> {Number(rating || 0).toFixed(1)}
-      <span className="kam-muted"> · {sessions} session{sessions === 1 ? "" : "s"}</span>
-    </span>
-  );
-}
-
-/** Name, handle and key facts: shared by the review panel and the profile page. */
-export function CreatorHeader({ creator, size = 64, children }) {
-  const facts = [
-    creator.location && { icon: "place", text: capitalize(creator.location) },
-    creator.category && { icon: "sell", text: creator.category },
-    creator.experienceYears != null && { icon: "workspace_premium", text: `${Number(creator.experienceYears)} ${Number(creator.experienceYears) === 1 ? "yr" : "yrs"} experience` },
-    creator.memberSince && { icon: "calendar_today", text: `Joined ${formatDate(creator.memberSince)}` },
-  ].filter(Boolean);
-
-  return (
-    <div className="kam-creator-header">
-      <Avatar src={creator.avatarUrl} name={creator.name} size={size} />
-      <div className="kam-creator-header__body">
-        <div className="kam-creator-header__name">{creator.name}</div>
-        <div className="kam-creator-header__sub">
-          {creator.username ? `@${creator.username}` : null}
-          {creator.username && creator.headline ? " · " : null}
-          {creator.headline}
+    <div className="kam-stats">
+      {tiles.map((t) => (
+        <div key={t.label} className="kam-stat">
+          <div className="kam-stat__value">{t.value}</div>
+          <div className="kam-stat__label">{t.label}</div>
         </div>
-        <div className="kam-facts">
-          <span className="kam-fact">
-            <RatingText rating={creator.rating} sessions={creator.totalSessions} />
-          </span>
-          {facts.map((f) => (
-            <span key={f.icon} className="kam-fact">
-              <Icon name={f.icon} size={15} className="kam-muted" />
-              {f.text}
-            </span>
-          ))}
-        </div>
-      </div>
-      {children ? <div className="kam-creator-header__actions">{children}</div> : null}
+      ))}
     </div>
   );
 }
 
+/**
+ * Profile-style header: banner, large photo, name, short bio, stats and
+ * social accounts. Shared by the review panel and the full profile page.
+ */
+export function CreatorHero({ creator, actions, bioLines = 2 }) {
+  const subtitle = [creator.headline, creator.location && capitalize(creator.location), creator.category].filter(Boolean);
+  return (
+    <section className="kam-hero">
+      <div
+        className="kam-hero__banner"
+        style={creator.coverImageUrl ? { backgroundImage: `url("${encodeURI(creator.coverImageUrl)}")` } : undefined}
+      />
+      <div className="kam-hero__body">
+        <div className="kam-hero__top">
+          <Avatar src={creator.avatarUrl} name={creator.name} size={84} ring />
+          <div className="kam-hero__ident">
+            <h2 className="kam-hero__name">{creator.name}</h2>
+            <div className="kam-hero__sub">
+              {creator.username ? <span className="kam-hero__handle">@{creator.username}</span> : null}
+              {subtitle.map((s, i) => (
+                <span key={s}>
+                  {creator.username || i > 0 ? <span className="kam-dot">·</span> : null}
+                  {s}
+                </span>
+              ))}
+            </div>
+          </div>
+          {actions ? <div className="kam-hero__actions">{actions}</div> : null}
+        </div>
+        {creator.bio ? (
+          <p className="kam-hero__bio" style={{ WebkitLineClamp: bioLines }}>
+            {creator.bio}
+          </p>
+        ) : null}
+        <div className="kam-hero__meta">
+          <StatTiles creator={creator} />
+          <SocialButtons socials={creator.socials} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function VideoGrid({ videos, emptyText = "No portfolio videos uploaded." }) {
-  if (!videos?.length) return <div className="kam-muted small">{emptyText}</div>;
+  if (!videos?.length) {
+    return (
+      <div className="kam-soft-empty">
+        <Icon name="movie" size={18} /> {emptyText}
+      </div>
+    );
+  }
   return (
     <div className="kam-video-grid">
       {videos.map((v) => (

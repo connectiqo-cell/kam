@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useEnvironment } from "../../app/providers/EnvironmentProvider.jsx";
 import { getCreatorProfile } from "../../services/kamApi.js";
 import { BRAND_STATUS, formatDate } from "../../lib/format.js";
-import { CreatorHeader, Icon, Section, SocialLinks, VideoGrid } from "./CreatorParts.jsx";
+import { CreatorHero, Icon, VideoGrid } from "./CreatorParts.jsx";
 
 export function DecisionBadge({ application }) {
   if (application.kam_review_status === "pending") return <span className="kam-badge kam-badge--warning">Awaiting your review</span>;
@@ -41,23 +41,21 @@ export function CreatorProfilePage() {
     </button>
   );
 
-  if (state.loading) {
+  if (state.loading || state.error || !state.data) {
     return (
-      <div className="kam-page">
+      <div className="kam-page kam-page--narrow">
         {back}
         <div className="kam-card kam-empty">
-          <span className="spinner-border spinner-border-sm" aria-hidden="true" /> Loading creator…
-        </div>
-      </div>
-    );
-  }
-  if (state.error || !state.data) {
-    return (
-      <div className="kam-page">
-        {back}
-        <div className="kam-card kam-empty">
-          <Icon name="person_off" size={36} className="kam-muted" />
-          <div>{state.error || "Creator not found."}</div>
+          {state.loading ? (
+            <>
+              <span className="spinner-border spinner-border-sm" aria-hidden="true" /> Loading creator…
+            </>
+          ) : (
+            <>
+              <Icon name="person_off" size={36} className="kam-muted" />
+              <div>{state.error || "Creator not found."}</div>
+            </>
+          )}
         </div>
       </div>
     );
@@ -67,96 +65,109 @@ export function CreatorProfilePage() {
   const pendingHere = applications.filter((a) => a.kam_review_status === "pending");
 
   return (
-    <div className="kam-page">
+    <div className="kam-page kam-page--narrow">
       {back}
 
       <div className="kam-card kam-profile">
-        {creator.coverImageUrl ? <div className="kam-profile__cover" style={{ backgroundImage: `url("${encodeURI(creator.coverImageUrl)}")` }} /> : null}
-        <div className="kam-profile__body">
-          <CreatorHeader creator={creator} size={84}>
-            {pendingHere.length ? (
+        <CreatorHero
+          creator={creator}
+          bioLines={12}
+          actions={
+            pendingHere.length ? (
               <Link to={`/?app=${pendingHere[0].id}`} className="btn kam-btn-primary btn-sm">
-                <Icon name="fact_check" size={16} /> Review pending ({pendingHere.length})
+                <Icon name="fact_check" size={16} /> Review application{pendingHere.length > 1 ? `s (${pendingHere.length})` : ""}
               </Link>
+            ) : null
+          }
+        />
+
+        <div className="kam-profile__grid">
+          <div>
+            <section className="kam-block">
+              <h3 className="kam-block__title">
+                Portfolio{videos.length ? <span className="kam-block__count">{videos.length}</span> : null}
+              </h3>
+              <VideoGrid videos={videos} emptyText="No portfolio videos on Connectiqo yet." />
+            </section>
+
+            <section className="kam-block">
+              <h3 className="kam-block__title">
+                Session reviews{reviews.length ? <span className="kam-block__count">{reviews.length}</span> : null}
+              </h3>
+              {reviews.length ? (
+                <ul className="kam-reviews">
+                  {reviews.map((r) => (
+                    <li key={r.id}>
+                      <div>
+                        <span className="kam-star">{"★".repeat(r.rating)}</span>
+                        <span className="kam-stars-off">{"★".repeat(Math.max(0, 5 - r.rating))}</span>
+                        <span className="kam-muted small ms-2">{formatDate(r.created_at)}</span>
+                      </div>
+                      {r.comment ? <div className="kam-review__text">{r.comment}</div> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="kam-soft-empty">
+                  <Icon name="reviews" size={18} /> No session reviews yet.
+                </div>
+              )}
+            </section>
+          </div>
+
+          <div>
+            {creator.skills?.length ? (
+              <section className="kam-block">
+                <h3 className="kam-block__title">Skills</h3>
+                <div className="kam-tags">
+                  {creator.skills.map((s) => (
+                    <span key={s} className="kam-tag">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              </section>
             ) : null}
-          </CreatorHeader>
 
-          <div className="kam-profile__grid">
-            <div>
-              <Section title="About">
-                {creator.bio ? <p className="kam-bio">{creator.bio}</p> : <div className="kam-muted small">No bio written.</div>}
-                {creator.skills?.length ? (
-                  <div className="kam-socials mt-2">
-                    {creator.skills.map((s) => (
-                      <span key={s} className="kam-chip">
-                        {s}
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
-              </Section>
+            <section className="kam-block">
+              <h3 className="kam-block__title">
+                Applications to your companies{applications.length ? <span className="kam-block__count">{applications.length}</span> : null}
+              </h3>
+              {applications.length ? (
+                <ul className="kam-history">
+                  {applications.map((a) => (
+                    <li key={a.id}>
+                      <div className="kam-history__title">{a.campaign?.title || "Unknown campaign"}</div>
+                      <div className="kam-muted small">
+                        {a.companyName} · applied {formatDate(a.applied_at)}
+                      </div>
+                      <DecisionBadge application={a} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="kam-soft-empty">None yet.</div>
+              )}
+            </section>
 
-              <Section title={`Portfolio (${videos.length})`}>
-                <VideoGrid videos={videos} />
-              </Section>
-
-              <Section title={`Session reviews (${reviews.length})`}>
-                {reviews.length ? (
-                  <ul className="kam-reviews">
-                    {reviews.map((r) => (
-                      <li key={r.id}>
-                        <div>
-                          <span className="kam-star">{"★".repeat(r.rating)}</span>
-                          <span className="kam-muted">{"★".repeat(Math.max(0, 5 - r.rating))}</span>
-                          <span className="kam-muted small ms-2">{formatDate(r.created_at)}</span>
-                        </div>
-                        {r.comment ? <div className="small">{r.comment}</div> : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <div className="kam-muted small">No reviews yet.</div>
-                )}
-              </Section>
-            </div>
-
-            <div>
-              <Section title="Social accounts">
-                <SocialLinks socials={creator.socials} />
-                <div className="kam-muted small mt-2">Follower counts aren't stored on Connectiqo. Open the account to check reach.</div>
-              </Section>
-
-              <Section title="Contact">
-                <div className="small">{creator.email || <span className="kam-muted">No email</span>}</div>
-              </Section>
-
+            <section className="kam-block">
+              <h3 className="kam-block__title">Contact</h3>
+              <div className="kam-contact">
+                <Icon name="mail" size={16} className="kam-muted" />
+                {creator.email || <span className="kam-muted">No email</span>}
+              </div>
               {creator.completeness != null ? (
-                <Section title="Profile completeness">
-                  <div className="kam-progress" aria-label={`${creator.completeness}% complete`}>
+                <div className="kam-completeness">
+                  <div className="kam-completeness__row">
+                    <span>Profile completeness</span>
+                    <strong>{creator.completeness}%</strong>
+                  </div>
+                  <div className="kam-progress">
                     <div style={{ width: `${Math.min(100, creator.completeness)}%` }} />
                   </div>
-                  <div className="kam-muted small mt-1">{creator.completeness}%</div>
-                </Section>
+                </div>
               ) : null}
-
-              <Section title={`Applications to your companies (${applications.length})`}>
-                {applications.length ? (
-                  <ul className="kam-history">
-                    {applications.map((a) => (
-                      <li key={a.id}>
-                        <div className="kam-history__title">{a.campaign?.title || "Unknown campaign"}</div>
-                        <div className="kam-muted small">
-                          {a.companyName} · applied {formatDate(a.applied_at)}
-                        </div>
-                        <DecisionBadge application={a} />
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <div className="kam-muted small">None.</div>
-                )}
-              </Section>
-            </div>
+            </section>
           </div>
         </div>
       </div>

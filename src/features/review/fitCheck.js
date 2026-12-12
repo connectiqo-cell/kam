@@ -93,3 +93,17 @@ export function summarizeChecks(checks) {
     manual: checks.filter((c) => c.status === "manual").length,
   };
 }
+
+/**
+ * One-word read of the checks, to scan the queue quickly. It summarises the
+ * evidence only; the KAM still decides.
+ */
+export function fitVerdict(summary) {
+  if (summary.fail >= 2 || (summary.fail >= 1 && summary.pass === 0)) {
+    return { key: "weak", label: "Weak fit", hint: "Several requirements aren't met" };
+  }
+  if (summary.fail === 0 && summary.pass >= 1 && summary.manual <= 2) {
+    return { key: "strong", label: "Strong fit", hint: "Meets the listed requirements" };
+  }
+  return { key: "mixed", label: "Mixed fit", hint: "Some gaps or things to verify" };
+}
