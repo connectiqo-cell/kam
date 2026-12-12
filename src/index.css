@@ -1,0 +1,134 @@
+/* Same token palette as connectiqo-admin for visual consistency. */
+:root {
+  --kam-bg: #050912;
+  --kam-surface: #0c1428;
+  --kam-surface-2: #111d36;
+  --kam-text: #e8eef9;
+  --kam-muted: #8b9bb8;
+  --kam-border: #1e2d4d;
+  --kam-accent: #a855f7;
+  --kam-shadow: 0 20px 50px rgba(2, 6, 23, 0.45);
+  --kam-radius: 12px;
+  --kam-font: "Inter", "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+body {
+  background: var(--kam-bg);
+  color: var(--kam-text);
+  font-family: var(--kam-font);
+}
+
+.kam-card {
+  background: var(--kam-surface);
+  border: 1px solid var(--kam-border);
+  border-radius: var(--kam-radius);
+  box-shadow: var(--kam-shadow);
+}
+
+.kam-auth-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kam-page-loader {
+  min-height: 60vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: var(--kam-muted);
+}
+
+.kam-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.kam-topbar {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--kam-surface);
+  border-bottom: 1px solid var(--kam-border);
+}
+
+.kam-topbar__brand {
+  font-weight: 700;
+}
+
+.kam-topbar__nav {
+  display: flex;
+  gap: 0.25rem;
+  flex: 1;
+}
+
+.kam-topbar__link {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 8px;
+  color: var(--kam-muted);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.kam-topbar__link:hover {
+  color: var(--kam-text);
+}
+
+.kam-topbar__link--active {
+  color: #fff;
+  background: var(--kam-accent);
+}
+
+.kam-topbar__user {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.kam-main {
+  flex: 1;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.kam-toast-stack {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  z-index: 2000;
+}
+
+.kam-toast {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 8px;
+  background: var(--kam-surface-2);
+  border: 1px solid var(--kam-border);
+  box-shadow: var(--kam-shadow);
+  min-width: 260px;
+}
+
+.kam-toast--success { border-color: #22c55e; }
+.kam-toast--error { border-color: #ef4444; }
+.kam-toast__close {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--kam-muted);
+  cursor: pointer;
+}
