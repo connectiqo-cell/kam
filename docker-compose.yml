@@ -10,5 +10,5 @@ services:
         VITE_SUPABASE_ANON_KEY_PRODUCTION: ${VITE_SUPABASE_ANON_KEY_PRODUCTION}
     image: connectiqo-kam:latest
     ports:
-      - "8080:80"
+      - "3004:80"
     restart: unless-stopped
