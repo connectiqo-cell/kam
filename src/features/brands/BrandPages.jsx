@@ -24,14 +24,16 @@ export function DataGate({ children }) {
   const { status, error, refresh, companies } = useKamData();
   if (status === "loading" && !companies.length) {
     return (
-      <div className="kam-card kam-empty">
-        <span className="spinner-border spinner-border-sm" aria-hidden="true" /> Loading your brands…
+      <div className="kam-card kam-empty kam-gate">
+        <span className="spinner-border kam-gate__spinner" aria-hidden="true" />
+        <div className="kam-empty__title">Loading your brands…</div>
+        <div className="kam-muted small">Fetching campaigns, applications and videos</div>
       </div>
     );
   }
   if (status === "error") {
     return (
-      <div className="kam-card kam-empty">
+      <div className="kam-card kam-empty kam-gate">
         <Icon name="error_outline" size={32} className="kam-text-danger" />
         <div>{error}</div>
         <button type="button" className="btn kam-btn-primary btn-sm" onClick={refresh}>
@@ -42,7 +44,7 @@ export function DataGate({ children }) {
   }
   if (!companies.length) {
     return (
-      <div className="kam-card kam-empty">
+      <div className="kam-card kam-empty kam-gate">
         <Icon name="business" size={36} className="kam-muted" />
         <div className="kam-empty__title">No brands assigned to you yet</div>
         <div className="kam-muted small">Ask an admin to assign you a brand.</div>

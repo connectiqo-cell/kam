@@ -1271,3 +1271,9 @@ kbd {
   .kam-hero-c { flex-wrap: wrap; }
   .kam-social-buttons--compact { flex-direction: row; flex-wrap: wrap; }
 }
+
+/* Loading / error / empty states fill the page instead of a short box */
+.kam-gate { min-height: calc(100vh - var(--kam-topbar-h) - 2.5rem); gap: 0.75rem; }
+.kam-main--fill .kam-gate { min-height: 0; flex: 1; }
+.kam-gate__spinner { width: 2.25rem; height: 2.25rem; border-width: 0.2rem; color: var(--kam-accent); }
+.kam-gate .material-icons { font-size: 48px !important; }
