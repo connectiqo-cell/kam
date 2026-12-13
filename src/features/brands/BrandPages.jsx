@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { campaignPhase } from "../../lib/campaign.js";
 import { formatDate, formatMoney, timeAgo } from "../../lib/format.js";
 import { Avatar, Icon, safeUrl } from "../creators/CreatorParts.jsx";
@@ -137,11 +136,17 @@ export function BrandsPage() {
   );
 }
 
-/** Step 2: one brand's campaigns: open ones first, closed ones in their own section. */
+const PHASE_TABS = [
+  { key: "live", label: "Open", empty: "No campaigns are taking applications right now." },
+  { key: "ended", label: "Applications closed", empty: "No campaigns are past their application deadline." },
+  { key: "closed", label: "Closed", empty: "No closed campaigns." },
+];
+
+/** Step 2: one brand's campaigns, in Open / Applications closed / Closed tabs. */
 export function BrandCampaignsPage() {
   const { brandId } = useParams();
   const { companies, campaigns, stats, videosEnabled } = useKamData();
-  const [showClosed, setShowClosed] = useState(null); // null = decide automatically
+  const [params, setParams] = useSearchParams();
   const company = companies.find((c) => c.companyId === brandId);
   if (!company) return <Navigate to="/" replace />;
 
@@ -149,11 +154,14 @@ export function BrandCampaignsPage() {
     .filter((c) => c.brand_id === brandId)
     .map((c) => ({ campaign: c, phase: campaignPhase(c), stats: stats.byCampaign[c.id] || EMPTY_STATS }))
     .sort((a, b) => waitingTotal(b.stats) - waitingTotal(a.stats) || a.campaign.title.localeCompare(b.campaign.title));
-  const open = rows.filter((r) => r.phase.open);
-  const closed = rows.filter((r) => !r.phase.open);
-  const closedWaiting = closed.reduce((n, r) => n + waitingTotal(r.stats), 0);
-  // Closed campaigns stay folded away unless something in them still needs the KAM.
-  const closedVisible = showClosed ?? (closedWaiting > 0 || open.length === 0);
+  const groups = PHASE_TABS.map((t) => {
+    const items = rows.filter((r) => r.phase.key === t.key);
+    return { ...t, items, waiting: items.reduce((n, r) => n + waitingTotal(r.stats), 0) };
+  });
+  // Default to the first tab that has campaigns, Open first.
+  const requested = params.get("status");
+  const active = groups.find((g) => g.key === requested) || groups.find((g) => g.items.length) || groups[0];
+  const counts = Object.fromEntries(groups.map((g) => [g.key, g.items.length]));
   const brandStats = stats.byBrand[brandId] || EMPTY_STATS;
   const site = safeUrl(company.website);
 
@@ -166,7 +174,7 @@ export function BrandCampaignsPage() {
           <div>
             <h1 className="kam-page-title">{company.companyName}</h1>
             <div className="kam-muted">
-              {[company.industry, `${open.length} open · ${closed.length} closed`, waitingTotal(brandStats) ? `${waitingTotal(brandStats)} waiting` : "all caught up"]
+              {[company.industry, `${counts.live} open · ${counts.ended + counts.closed} closed`, waitingTotal(brandStats) ? `${waitingTotal(brandStats)} waiting` : "all caught up"]
                 .filter(Boolean)
                 .join(" · ")}
               {site ? (
@@ -190,39 +198,39 @@ export function BrandCampaignsPage() {
         </div>
       ) : (
         <>
-          <section className="kam-camp-section">
-            <h2 className="kam-camp-section__title">
-              <span className="kam-camp-section__dot kam-camp-section__dot--open" />
-              Open campaigns <span className="kam-camp-section__count">{open.length}</span>
-            </h2>
-            {open.length ? (
-              <div className="kam-tile-grid">
-                {open.map((r) => (
-                  <CampaignTile key={r.campaign.id} row={r} brandId={brandId} videosEnabled={videosEnabled} />
-                ))}
-              </div>
-            ) : (
-              <div className="kam-soft-empty">No campaigns are taking applications right now.</div>
-            )}
-          </section>
-
-          {closed.length ? (
-            <section className="kam-camp-section kam-camp-section--closed">
-              <button type="button" className="kam-camp-section__toggle" onClick={() => setShowClosed(!closedVisible)} aria-expanded={closedVisible}>
-                <span className="kam-camp-section__dot" />
-                Closed campaigns <span className="kam-camp-section__count">{closed.length}</span>
-                {closedWaiting ? <span className="kam-camp-section__alert">{closedWaiting} still waiting</span> : null}
-                <Icon name={closedVisible ? "expand_less" : "expand_more"} size={20} className="kam-camp-section__chev" />
+          <div className="kam-phase-tabs" role="tablist" aria-label="Campaign status">
+            {groups.map((g) => (
+              <button
+                key={g.key}
+                type="button"
+                role="tab"
+                aria-selected={active.key === g.key}
+                className={`kam-phase-tab kam-phase-tab--${g.key} ${active.key === g.key ? "kam-phase-tab--active" : ""}`}
+                onClick={() => setParams(g.key === "live" ? {} : { status: g.key }, { replace: true })}
+              >
+                <span className="kam-phase-tab__dot" />
+                {g.label}
+                <span className="kam-phase-tab__count">{g.items.length}</span>
+                {g.waiting ? (
+                  <span className="kam-phase-tab__waiting" title="Applications and videos waiting for your review">
+                    {g.waiting} waiting
+                  </span>
+                ) : null}
               </button>
-              {closedVisible ? (
-                <div className="kam-tile-grid">
-                  {closed.map((r) => (
-                    <CampaignTile key={r.campaign.id} row={r} brandId={brandId} videosEnabled={videosEnabled} />
-                  ))}
-                </div>
-              ) : null}
-            </section>
-          ) : null}
+            ))}
+          </div>
+          {active.items.length ? (
+            <div className="kam-tile-grid">
+              {active.items.map((r) => (
+                <CampaignTile key={r.campaign.id} row={r} brandId={brandId} videosEnabled={videosEnabled} />
+              ))}
+            </div>
+          ) : (
+            <div className="kam-card kam-empty">
+              <Icon name="campaign" size={32} className="kam-muted" />
+              <div>{active.empty}</div>
+            </div>
+          )}
         </>
       )}
     </div>
