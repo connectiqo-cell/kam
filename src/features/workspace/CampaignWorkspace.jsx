@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../app/providers/AuthProvider.jsx";
 import { campaignPhase } from "../../lib/campaign.js";
-import { formatDate, formatMoney, formatNumber, timeAgo } from "../../lib/format.js";
+import { formatDate, timeAgo } from "../../lib/format.js";
 import { Modal } from "../../components/common/Modal.jsx";
 import { Avatar, DecisionBadge, Icon, safeUrl } from "../creators/CreatorParts.jsx";
 import { CampaignCard } from "../review/ApplicationDetail.jsx";
-import { Breadcrumb, DataGate } from "../brands/BrandPages.jsx";
+import { DataGate } from "../brands/BrandPages.jsx";
 import { useKamData } from "./KamDataProvider.jsx";
 import { ApplicationsPane } from "./ApplicationsPane.jsx";
 import { VideoDecisionBadge, VideosPane } from "./VideosPane.jsx";
@@ -58,47 +58,32 @@ function CampaignWorkspace() {
 
   const cover = safeUrl(campaign.cover_image_url);
   const phase = campaignPhase(campaign);
-  const facts = [
-    campaign.budget_per_winner != null && `${formatMoney(campaign.budget_per_winner)}/winner`,
-    campaign.winner_count && `${campaign.winner_count} winner${campaign.winner_count === 1 ? "" : "s"}`,
-    campaign.min_followers && `${formatNumber(campaign.min_followers)}+ followers`,
-    campaign.application_deadline && `${phase.open ? "Closes" : "Closed"} ${formatDate(campaign.application_deadline)}`,
-  ].filter(Boolean);
-
-  const crumbs = [
-    ...(companies.length > 1 ? [{ label: "Brands", to: "/" }] : []),
-    { label: company.companyName, to: `/brands/${brandId}` },
-    { label: campaign.title },
-  ];
+  const deadline = campaign.application_deadline ? `${phase.open ? "Closes" : "Closed"} ${formatDate(campaign.application_deadline)}` : null;
+  const backTo = `/brands/${brandId}`;
 
   return (
     <div className="kam-workspace">
-      <header className="kam-ws-head">
-        <Breadcrumb items={crumbs} />
-        <div className="kam-ws-head__row">
-          <span className="kam-ws-head__thumb" style={cover ? { backgroundImage: `url("${encodeURI(cover)}")` } : undefined} aria-hidden="true">
-            {cover ? null : <Icon name="campaign" size={22} />}
-          </span>
-          <div className="kam-ws-head__text">
-            <h1 className="kam-ws-head__title">
-              {campaign.title}
-              <span className={`kam-camp-tile__status kam-camp-tile__status--inline kam-camp-tile__status--${phase.key}`}>
-                <span className="kam-camp-tile__status-dot" />
-                {phase.label}
-              </span>
-            </h1>
-            <div className="kam-ws-head__facts">
-              <Avatar src={company.logoUrl} name={company.companyName} size={18} />
-              {[company.companyName, ...facts].join(" · ")}
-            </div>
-          </div>
-          <div className="kam-ws-head__actions">
-            <button type="button" className="btn kam-btn-ghost btn-sm" onClick={() => setBriefOpen(true)}>
-              <Icon name="description" size={16} /> Brief
-            </button>
-            <button type="button" className="kam-icon-btn" onClick={refresh} disabled={status === "loading"} title="Refresh" aria-label="Refresh">
-              <Icon name="refresh" size={18} />
-            </button>
+      {/* One row: back, campaign, tabs, actions. Prize/winners/followers live in the Brief. */}
+      <header className="kam-ws-bar">
+        <Link to={backTo} className="kam-icon-btn kam-ws-bar__back" title={`Back to ${company.companyName}`} aria-label={`Back to ${company.companyName}`}>
+          <Icon name="arrow_back" size={18} />
+        </Link>
+        <span className="kam-ws-head__thumb" style={cover ? { backgroundImage: `url("${encodeURI(cover)}")` } : undefined} aria-hidden="true">
+          {cover ? null : <Icon name="campaign" size={20} />}
+        </span>
+        <div className="kam-ws-bar__text">
+          <h1 className="kam-ws-bar__title" title={campaign.title}>
+            {campaign.title}
+          </h1>
+          <div className="kam-ws-bar__sub">
+            <Link to={backTo} className="kam-ws-bar__brand">
+              {company.companyName}
+            </Link>
+            <span className={`kam-ws-bar__phase kam-ws-bar__phase--${phase.key}`}>
+              <span className="kam-camp-tile__status-dot" />
+              {phase.label}
+            </span>
+            {deadline ? <span>{deadline}</span> : null}
           </div>
         </div>
         <div className="kam-ws-tabs" role="tablist">
@@ -116,6 +101,14 @@ function CampaignWorkspace() {
               {t.count != null ? <span className={`kam-ws-tab__count ${t.count ? "kam-ws-tab__count--hot" : ""}`}>{t.count}</span> : null}
             </button>
           ))}
+        </div>
+        <div className="kam-ws-bar__actions">
+          <button type="button" className="btn kam-btn-ghost btn-sm" onClick={() => setBriefOpen(true)}>
+            <Icon name="description" size={16} /> Brief
+          </button>
+          <button type="button" className="kam-icon-btn" onClick={refresh} disabled={status === "loading"} title="Refresh" aria-label="Refresh">
+            <Icon name="refresh" size={18} />
+          </button>
         </div>
       </header>
 

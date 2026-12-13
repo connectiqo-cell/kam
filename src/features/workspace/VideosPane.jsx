@@ -257,6 +257,7 @@ function VideoDetail({ video, reviewed, position, total, onPrev, onNext, onDecid
   return (
     <article className="kam-detail" aria-label={`Video from ${creator.name}`}>
       <header className="kam-detail__bar">
+        {total > 1 ? (
         <div className="kam-detail__nav">
           <button type="button" className="kam-icon-btn" onClick={onPrev} disabled={position <= 1} title="Previous video" aria-label="Previous video">
             <Icon name="chevron_left" />
@@ -268,6 +269,7 @@ function VideoDetail({ video, reviewed, position, total, onPrev, onNext, onDecid
             <Icon name="chevron_right" />
           </button>
         </div>
+        ) : null}
         <span className="kam-detail__applied" title={formatDateTime(video.submitted_at)}>
           Uploaded {timeAgo(video.submitted_at)}
         </span>

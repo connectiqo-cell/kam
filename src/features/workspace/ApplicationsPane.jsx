@@ -17,9 +17,9 @@ const FIT_TABS = [
 ];
 const FIT_RANK = { strong: 0, mixed: 1, weak: 2 };
 const SORTS = [
-  { key: "oldest", label: "Oldest first" },
-  { key: "newest", label: "Newest first" },
-  { key: "fit", label: "Best fit first" },
+  { key: "oldest", label: "Oldest" },
+  { key: "newest", label: "Newest" },
+  { key: "fit", label: "Best fit" },
 ];
 
 const capitalize = (s) => (s ? s.replace(/(^|[\s,])(\p{L})/gu, (m, sep, ch) => sep + ch.toUpperCase()) : s);
@@ -103,12 +103,24 @@ export function ApplicationsPane({ applications, params, setParam }) {
     <div className="kam-split">
       <aside className="kam-side kam-card">
         <div className="kam-side__controls kam-side__controls--top">
-          <div className="kam-search kam-search--soft">
-            <Icon name="search" size={18} className="kam-muted" />
-            <input type="search" placeholder="Search name, city, pitch…" value={query} onChange={(e) => setParam({ q: e.target.value })} aria-label="Search applicants" />
+          <div className="kam-side__row">
+            <div className="kam-search kam-search--soft">
+              <Icon name="search" size={18} className="kam-muted" />
+              <input type="search" placeholder="Search…" value={query} onChange={(e) => setParam({ q: e.target.value })} aria-label="Search applicants" />
+            </div>
+            <label className="kam-sort kam-sort--compact" title="Sort">
+              <Icon name="sort" size={16} className="kam-muted" />
+              <select value={sort} onChange={(e) => setParam({ sort: e.target.value === "oldest" ? "" : e.target.value })} aria-label="Sort">
+                {SORTS.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
           <div className="kam-fit-tabs" role="tablist" aria-label="Filter by fit">
-            {FIT_TABS.map((t) => (
+            {FIT_TABS.filter((t) => !t.key || fitCounts[t.key] || fit === t.key).map((t) => (
               <button
                 key={t.key || "all"}
                 type="button"
@@ -116,23 +128,12 @@ export function ApplicationsPane({ applications, params, setParam }) {
                 aria-selected={fit === t.key}
                 className={`kam-fit-tab ${t.key ? `kam-fit-tab--${t.key}` : ""} ${fit === t.key ? "kam-fit-tab--active" : ""}`}
                 onClick={() => setParam({ fit: t.key, app: "" })}
-                disabled={t.key && !fitCounts[t.key]}
               >
                 {t.label}
                 <span className="kam-fit-tab__count">{fitCounts[t.key]}</span>
               </button>
             ))}
           </div>
-          <label className="kam-sort">
-            <Icon name="sort" size={16} className="kam-muted" />
-            <select value={sort} onChange={(e) => setParam({ sort: e.target.value === "oldest" ? "" : e.target.value })} aria-label="Sort">
-              {SORTS.map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
 
         <div className="kam-side__list" role="listbox" aria-label="Applicants">

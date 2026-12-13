@@ -199,6 +199,7 @@ export function ApplicationDetail({ application, position, total, onPrev, onNext
     <article className="kam-detail" aria-label={`Application from ${creator.name}`}>
       {/* Decision bar stays at the top so it's visible on any screen height. */}
       <header className="kam-detail__bar">
+        {total > 1 ? (
         <div className="kam-detail__nav">
           <button type="button" className="kam-icon-btn" onClick={onPrev} disabled={position <= 1} title="Previous applicant" aria-label="Previous application">
             <Icon name="chevron_left" />
@@ -210,6 +211,7 @@ export function ApplicationDetail({ application, position, total, onPrev, onNext
             <Icon name="chevron_right" />
           </button>
         </div>
+        ) : null}
         <span className="kam-detail__applied" title={formatDateTime(application.applied_at)}>
           <VerdictChip verdict={fitVerdict(summarizeChecks(checks))} size="sm" />
           Applied {timeAgo(application.applied_at)}
@@ -225,7 +227,7 @@ export function ApplicationDetail({ application, position, total, onPrev, onNext
       </header>
 
       <div className="kam-detail__scroll">
-        <CreatorHero creator={creator} />
+        <CreatorHero creator={creator} compact />
 
         <div className="kam-detail__grid">
           <div className="kam-detail__main">

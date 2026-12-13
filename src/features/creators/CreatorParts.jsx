@@ -98,7 +98,7 @@ export function socialLinks(socials) {
 }
 
 /** Large branded buttons: a creator's accounts are the main evidence of reach. */
-export function SocialButtons({ socials }) {
+export function SocialButtons({ socials, compact = false }) {
   const links = socialLinks(socials);
   if (!links.length) {
     return (
@@ -108,7 +108,7 @@ export function SocialButtons({ socials }) {
     );
   }
   return (
-    <div className="kam-social-buttons">
+    <div className={`kam-social-buttons ${compact ? "kam-social-buttons--compact" : ""}`}>
       {links.map((s) => (
         <a key={s.key} href={s.href} target="_blank" rel="noopener noreferrer" className="kam-social-btn">
           <BrandIcon platform={s.key} />
@@ -147,8 +147,9 @@ function StatTiles({ creator }) {
  * Profile-style header: banner, large photo, name, short bio, stats and
  * social accounts. Shared by the review panel and the full profile page.
  */
-export function CreatorHero({ creator, actions, bioLines = 2 }) {
+export function CreatorHero({ creator, actions, bioLines = 2, compact = false }) {
   const subtitle = [creator.headline, creator.location && capitalize(creator.location), creator.category].filter(Boolean);
+  if (compact) return <CompactHero creator={creator} subtitle={subtitle} />;
   return (
     <section className="kam-hero">
       <div
@@ -182,6 +183,51 @@ export function CreatorHero({ creator, actions, bioLines = 2 }) {
           <SocialButtons socials={creator.socials} />
         </div>
       </div>
+    </section>
+  );
+}
+
+/** Facts worth showing; empty ones ("— Rating", "0 Sessions") are left out. */
+function heroFacts(creator) {
+  const years = creator.experienceYears != null ? Number(creator.experienceYears) : null;
+  return [
+    Number(creator.rating) > 0 && creator.totalSessions > 0 && { icon: "star", text: `${Number(creator.rating).toFixed(1)} rating` },
+    creator.totalSessions > 0 && { icon: "videocam", text: `${creator.totalSessions} sessions` },
+    years != null && years > 0 && { icon: "work_history", text: `${years} ${years === 1 ? "yr" : "yrs"} experience` },
+    creator.memberSince && { icon: "event", text: `Joined ${formatDate(creator.memberSince)}` },
+  ].filter(Boolean);
+}
+
+/** Review-panel header: photo beside the name, one line of facts, no banner. */
+function CompactHero({ creator, subtitle }) {
+  const facts = heroFacts(creator);
+  return (
+    <section className="kam-hero-c">
+      <Avatar src={creator.avatarUrl} name={creator.name} size={64} ring />
+      <div className="kam-hero-c__main">
+        <h2 className="kam-hero-c__name">{creator.name}</h2>
+        <div className="kam-hero__sub">
+          {creator.username ? <span className="kam-hero__handle">@{creator.username}</span> : null}
+          {subtitle.map((s, i) => (
+            <span key={s}>
+              {creator.username || i > 0 ? <span className="kam-dot">·</span> : null}
+              {s}
+            </span>
+          ))}
+        </div>
+        {creator.bio ? <p className="kam-hero-c__bio">{creator.bio}</p> : null}
+        {facts.length ? (
+          <div className="kam-hero-c__facts">
+            {facts.map((f) => (
+              <span key={f.text}>
+                <Icon name={f.icon} size={15} />
+                {f.text}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <SocialButtons socials={creator.socials} compact />
     </section>
   );
 }
