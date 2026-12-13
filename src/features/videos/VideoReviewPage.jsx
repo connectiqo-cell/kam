@@ -8,6 +8,30 @@ import { ConfirmDialog } from "../../components/common/ConfirmDialog.jsx";
 import { Avatar, Icon, SocialButtons, safeUrl } from "../creators/CreatorParts.jsx";
 import { CampaignCard } from "../review/ApplicationDetail.jsx";
 
+/** Copy for each KAM decision on a video. */
+const DECISIONS = {
+  approved: {
+    title: "Approve and send to the brand?",
+    confirm: "Approve & forward",
+    tone: "primary",
+    toast: (v) => `${v.application.creator.name}'s video sent to ${v.application.companyName}`,
+  },
+  changes_requested: {
+    title: "Send back for changes?",
+    confirm: "Send back",
+    tone: "primary",
+    toast: (v) => `${v.application.creator.name}'s video sent back for changes`,
+    placeholder: "e.g. Keep it to 30 seconds and show the product in the first 3 seconds.",
+  },
+  rejected: {
+    title: "Reject this video?",
+    confirm: "Reject",
+    tone: "danger",
+    toast: (v) => `${v.application.creator.name}'s video rejected`,
+    placeholder: "e.g. The video doesn't feature the product at all.",
+  },
+};
+
 const TABS = [
   { key: "waiting", label: "Waiting" },
   { key: "reviewed", label: "Reviewed" },
@@ -95,8 +119,7 @@ export function VideoReviewPage() {
       // The decided video moves to Reviewed, which reloads next time it's opened.
       setLists((prev) => ({ waiting: (prev.waiting || []).filter((v) => v.id !== video.id), reviewed: null }));
       select(nextUp?.id || "");
-      const who = video.application.creator.name;
-      addToast(decision === "approved" ? `${who}'s video sent to ${video.application.companyName}` : `${who}'s video sent back with your reason`);
+      addToast(DECISIONS[decision].toast(video));
       setPending(null);
       setReason("");
     } catch (err) {
@@ -218,11 +241,11 @@ export function VideoReviewPage() {
       <ConfirmDialog
         open={Boolean(pending)}
         busy={deciding}
-        tone={pending?.decision === "rejected" ? "danger" : "primary"}
-        title={pending?.decision === "rejected" ? "Reject this video?" : "Approve and send to the brand?"}
-        confirmLabel={pending?.decision === "rejected" ? "Reject & send back" : "Approve & forward"}
-        confirmDisabled={pending?.decision === "rejected" && !reason.trim()}
-        autoFocusConfirm={pending?.decision !== "rejected"}
+        tone={pending ? DECISIONS[pending.decision].tone : "primary"}
+        title={pending ? DECISIONS[pending.decision].title : ""}
+        confirmLabel={pending ? DECISIONS[pending.decision].confirm : ""}
+        confirmDisabled={Boolean(pending) && pending.decision !== "approved" && !reason.trim()}
+        autoFocusConfirm={pending?.decision === "approved"}
         onConfirm={confirm}
         onCancel={() => {
           if (deciding) return;
@@ -231,12 +254,19 @@ export function VideoReviewPage() {
         }}
       >
         {pending ? (
-          pending.decision === "rejected" ? (
+          pending.decision !== "approved" ? (
             <>
-              <p>
-                <strong>{pending.video.application.companyName}</strong> won't see it. <strong>{pending.video.application.creator.name}</strong> gets your
-                reason and can upload a new video, which comes back to you.
-              </p>
+              {pending.decision === "changes_requested" ? (
+                <p>
+                  <strong>{pending.video.application.companyName}</strong> won't see it. <strong>{pending.video.application.creator.name}</strong> gets your
+                  reason and can upload a new video, which comes back to you.
+                </p>
+              ) : (
+                <p>
+                  <strong>{pending.video.application.companyName}</strong> won't see it, and <strong>{pending.video.application.creator.name}</strong>{" "}
+                  <strong>can't upload again</strong> for this campaign. To let them fix it, use <em>Review</em> instead.
+                </p>
+              )}
               <label className="form-label small fw-semibold" htmlFor="kam-reject-reason">
                 Reason for the creator
               </label>
@@ -246,7 +276,7 @@ export function VideoReviewPage() {
                 rows={3}
                 autoFocus
                 maxLength={1000}
-                placeholder="e.g. The product isn't shown clearly; keep the hook under 3 seconds."
+                placeholder={DECISIONS[pending.decision].placeholder}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />
@@ -276,7 +306,8 @@ function VideoThumb({ video }) {
 }
 
 function VideoDecisionBadge({ video }) {
-  if (video.kam_review_status === "rejected") return <span className="kam-badge kam-badge--danger">Sent back by KAM</span>;
+  if (video.kam_review_status === "rejected") return <span className="kam-badge kam-badge--danger">Rejected by KAM</span>;
+  if (video.kam_review_status === "changes_requested") return <span className="kam-badge kam-badge--warning">Sent back for changes</span>;
   const brand = { approved: ["success", "Approved by brand"], rejected: ["danger", "Rejected by brand"], revision_requested: ["warning", "Brand asked for changes"] }[
     video.status
   ] || ["info", "With the brand"];
@@ -349,6 +380,9 @@ function VideoDetail({ video, reviewed, position, total, onPrev, onNext, onDecid
               <button type="button" className="btn kam-btn-danger-outline" onClick={() => onDecide("rejected")} disabled={deciding}>
                 <Icon name="close" size={18} /> Reject
               </button>
+              <button type="button" className="btn kam-btn-ghost" onClick={() => onDecide("changes_requested")} disabled={deciding} title="Send back to the creator to fix and upload again">
+                <Icon name="replay" size={18} /> Review
+              </button>
               <button type="button" className="btn kam-btn-success" onClick={() => onDecide("approved")} disabled={deciding}>
                 <Icon name="check" size={18} /> Approve &amp; forward
               </button>
@@ -382,7 +416,7 @@ function VideoDetail({ video, reviewed, position, total, onPrev, onNext, onDecid
 
             {reviewed && video.kam_feedback ? (
               <section className="kam-quote">
-                <div className="kam-quote__label">Reason sent to the creator</div>
+                <div className="kam-quote__label">{video.kam_review_status === "rejected" ? "Reason for rejecting" : "Changes asked of the creator"}</div>
                 <blockquote className="kam-quote__text">{video.kam_feedback}</blockquote>
               </section>
             ) : null}

@@ -2,10 +2,12 @@
 --
 -- Every watermarked upload of a company that has an active KAM waits for that
 -- KAM before the brand can see it:
---   approved -> the brand sees it and is emailed (as on upload before)
---   rejected -> the brand never sees it; the creator gets the KAM's reason as
---               a revision request and can upload again (which waits for the
---               KAM again)
+--   approved          -> the brand sees it and is emailed (as on upload before)
+--   changes_requested -> "Review": the brand never sees it; the creator gets the
+--                        KAM's reason as a revision request and can upload
+--                        again, which waits for the KAM again
+--   rejected          -> final: the brand never sees it; the creator gets the
+--                        reason and can't upload again for this application
 -- Companies without an active KAM are unchanged: uploads are approved at once.
 -- Uploads that exist before this migration count as approved.
 
@@ -14,7 +16,7 @@ begin;
 -- 1. Review columns -----------------------------------------------------------
 alter table public.campaign_submissions
   add column kam_review_status text not null default 'approved'
-    check (kam_review_status in ('pending', 'approved', 'rejected')),
+    check (kam_review_status in ('pending', 'approved', 'changes_requested', 'rejected')),
   add column kam_feedback text,
   add column kam_reviewed_by uuid references public.kam_users(id) on delete set null,
   add column kam_reviewed_at timestamptz;
@@ -67,16 +69,20 @@ begin
     if new.kam_review_status is not distinct from old.kam_review_status then
       raise exception 'Choose approve or reject';
     end if;
-    if old.kam_review_status <> 'pending' or old.status <> 'submitted' or new.kam_review_status not in ('approved', 'rejected') then
-      raise exception 'Only a video waiting for review can be approved or rejected';
+    if old.kam_review_status <> 'pending' or old.status <> 'submitted'
+       or new.kam_review_status not in ('approved', 'changes_requested', 'rejected') then
+      raise exception 'Only a video waiting for review can be decided';
     end if;
     new.kam_feedback := nullif(btrim(coalesce(new.kam_feedback, '')), '');
-    if new.kam_review_status = 'rejected' then
+    if new.kam_review_status = 'approved' then
+      new.kam_feedback := null;
+    else
       if new.kam_feedback is null then
         raise exception 'Give the creator a reason';
       end if;
-      new.status := 'revision_requested';
+      -- The creator sees the reason through the existing feedback field.
       new.feedback := new.kam_feedback;
+      new.status := case new.kam_review_status when 'rejected' then 'rejected' else 'revision_requested' end;
     end if;
     new.kam_reviewed_by := auth.uid();
     new.kam_reviewed_at := now();

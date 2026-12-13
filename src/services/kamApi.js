@@ -277,14 +277,15 @@ export function listReviewedVideos(config) {
 }
 
 /**
- * Approve (send to the brand) or reject (back to the creator with a reason).
+ * decision: "approved" (send to the brand), "changes_requested" (back to the
+ * creator to upload again) or "rejected" (final). The last two need a reason.
  * The campaign_submission_kam_review trigger checks the video is waiting,
  * requires the reason, and sets reviewer, time and the creator-facing status.
  */
 export async function reviewVideo(config, submissionId, decision, feedback = "") {
   const { data, error } = await getSupabaseClient(config)
     .from("campaign_submissions")
-    .update({ kam_review_status: decision, kam_feedback: decision === "rejected" ? feedback : null })
+    .update({ kam_review_status: decision, kam_feedback: decision === "approved" ? null : feedback })
     .eq("id", submissionId)
     .select("id, kam_review_status, kam_reviewed_at")
     .single();
