@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../app/providers/AuthProvider.jsx";
+import { campaignPhase } from "../../lib/campaign.js";
 import { formatDate, formatMoney, formatNumber, timeAgo } from "../../lib/format.js";
 import { Modal } from "../../components/common/Modal.jsx";
 import { Avatar, DecisionBadge, Icon, safeUrl } from "../creators/CreatorParts.jsx";
@@ -56,12 +57,12 @@ function CampaignWorkspace() {
   const switchTab = (key) => setParams(key === "applications" ? {} : { tab: key }, { replace: true });
 
   const cover = safeUrl(campaign.cover_image_url);
-  const closed = campaign.status === "closed";
+  const phase = campaignPhase(campaign);
   const facts = [
     campaign.budget_per_winner != null && `${formatMoney(campaign.budget_per_winner)}/winner`,
     campaign.winner_count && `${campaign.winner_count} winner${campaign.winner_count === 1 ? "" : "s"}`,
     campaign.min_followers && `${formatNumber(campaign.min_followers)}+ followers`,
-    campaign.application_deadline && `${closed ? "Closed" : "Closes"} ${formatDate(campaign.application_deadline)}`,
+    campaign.application_deadline && `${phase.open ? "Closes" : "Closed"} ${formatDate(campaign.application_deadline)}`,
   ].filter(Boolean);
 
   const crumbs = [
@@ -81,7 +82,10 @@ function CampaignWorkspace() {
           <div className="kam-ws-head__text">
             <h1 className="kam-ws-head__title">
               {campaign.title}
-              <span className={`kam-camp-tile__status kam-camp-tile__status--inline ${closed ? "kam-camp-tile__status--closed" : ""}`}>{closed ? "Closed" : "Live"}</span>
+              <span className={`kam-camp-tile__status kam-camp-tile__status--inline kam-camp-tile__status--${phase.key}`}>
+                <span className="kam-camp-tile__status-dot" />
+                {phase.label}
+              </span>
             </h1>
             <div className="kam-ws-head__facts">
               <Avatar src={company.logoUrl} name={company.companyName} size={18} />

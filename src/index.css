@@ -1138,10 +1138,37 @@ kbd {
 }
 .kam-camp-tile__status {
   position: absolute; top: 0.6rem; left: 0.6rem;
-  padding: 0.15rem 0.55rem; font-size: 0.72rem; font-weight: 700;
-  color: #166534; background: #dcfce7; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.2rem 0.6rem; font-size: 0.72rem; font-weight: 700;
+  border-radius: 999px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
 }
-.kam-camp-tile__status--closed { color: #4b5563; background: #f3f4f6; }
+.kam-camp-tile__status-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.kam-camp-tile__status--live { color: #fff; background: #16a34a; }
+.kam-camp-tile__status--live .kam-camp-tile__status-dot { background: #bbf7d0; box-shadow: 0 0 0 3px rgba(187, 247, 208, 0.35); }
+.kam-camp-tile__status--ended { color: #92400e; background: #fef3c7; }
+.kam-camp-tile__status--closed { color: #fff; background: #4b5563; }
+.kam-camp-tile__img { position: absolute; inset: 0; background: center / cover no-repeat; }
+.kam-camp-tile--closed .kam-camp-tile__cover { background: #d1d5db; }
+.kam-camp-tile--closed .kam-camp-tile__img { filter: grayscale(1); opacity: 0.6; }
+.kam-camp-tile--closed .kam-camp-tile__img-icon { color: #6b7280; }
+.kam-camp-tile__status, .kam-camp-tile__pill { z-index: 1; }
+.kam-camp-tile--closed { background: var(--kam-surface-2); }
+
+.kam-camp-section { margin-bottom: 1.75rem; }
+.kam-camp-section__title,
+.kam-camp-section__toggle {
+  display: flex; align-items: center; gap: 0.5rem;
+  margin: 0 0 0.85rem; padding: 0;
+  font-size: 1rem; font-weight: 700; color: var(--kam-text);
+  background: none; border: 0;
+}
+.kam-camp-section__toggle { width: 100%; padding-top: 1.25rem; border-top: 1px solid var(--kam-border); color: var(--kam-text-2); }
+.kam-camp-section__toggle:hover { color: var(--kam-text); }
+.kam-camp-section__dot { width: 9px; height: 9px; border-radius: 50%; background: #9ca3af; }
+.kam-camp-section__dot--open { background: #16a34a; box-shadow: 0 0 0 4px #dcfce7; }
+.kam-camp-section__count { padding: 0 0.5rem; font-size: 0.78rem; line-height: 1.4rem; color: var(--kam-text-2); background: var(--kam-surface-3); border-radius: 999px; }
+.kam-camp-section__alert { font-size: 0.8rem; font-weight: 600; color: var(--kam-warning); }
+.kam-camp-section__chev { margin-left: auto; color: var(--kam-muted); }
 .kam-camp-tile__status--inline { position: static; margin-left: 0.6rem; vertical-align: middle; }
 .kam-camp-tile__pill { position: absolute; top: 0.55rem; right: 0.6rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
 .kam-camp-tile__body { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.95rem 1.1rem 1.1rem; }
