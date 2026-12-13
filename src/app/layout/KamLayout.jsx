@@ -3,6 +3,7 @@ import { useAuth } from "../providers/AuthProvider.jsx";
 
 const NAV_ITEMS = [
   { to: "/", label: "Review Queue", icon: "fact_check", end: true },
+  { to: "/videos", label: "Videos", icon: "smart_display" },
   { to: "/reviewed", label: "Reviewed", icon: "history" },
   { to: "/companies", label: "My Companies", icon: "business" },
 ];
@@ -11,7 +12,8 @@ export function KamLayout() {
   const { session, logout } = useAuth();
   // The review queue fills the window (list and panel scroll inside it);
   // other pages scroll normally.
-  const fill = useLocation().pathname === "/";
+  const { pathname } = useLocation();
+  const fill = pathname === "/" || pathname === "/videos";
 
   return (
     <div className="kam-shell">

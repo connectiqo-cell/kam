@@ -1185,3 +1185,66 @@ kbd {
 .kam-applicant__time { font-size: 0.72rem; color: var(--kam-muted); white-space: nowrap; }
 .kam-applicant__sub { font-size: 0.8rem; color: var(--kam-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kam-applicant__socials { display: inline-flex; gap: 0.3rem; align-items: center; }
+
+/* ---------- Video review ---------- */
+.kam-video-grid { padding-top: 1.25rem; grid-template-columns: minmax(0, 1fr) 340px; }
+.kam-player {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0f0f14;
+  border-radius: 14px;
+  overflow: hidden;
+  min-height: 240px;
+}
+.kam-player video { display: block; width: 100%; max-height: min(68vh, 640px); background: #0f0f14; }
+.kam-player .kam-soft-empty { color: #c7c7d1; }
+.kam-player__tag {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(15, 15, 20, 0.6);
+  border-radius: 999px;
+  pointer-events: none;
+}
+.kam-video-grid .kam-quote { margin-top: 1.5rem; }
+.kam-video-grid .kam-detail__side { display: flex; flex-direction: column; gap: 1rem; }
+.kam-video-grid .kam-scorecard { margin-top: 0; }
+.kam-video-creator { display: flex; align-items: center; gap: 0.75rem; }
+.kam-video-creator__name { font-weight: 700; font-size: 1.05rem; }
+.kam-video-thumb {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 56px;
+  border-radius: 8px;
+  background: var(--kam-surface-3) center / cover no-repeat;
+}
+.kam-video-thumb__play {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: #fff;
+  background: var(--kam-accent);
+  border: 2px solid var(--kam-surface);
+  border-radius: 999px;
+}
+@media (max-width: 1180px) {
+  .kam-video-grid { grid-template-columns: minmax(0, 1fr); }
+}

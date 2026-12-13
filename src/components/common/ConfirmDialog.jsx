@@ -1,18 +1,18 @@
 import { useEffect, useRef } from "react";
 
 /** Small confirmation modal. */
-export function ConfirmDialog({ open, title, children, confirmLabel, tone = "primary", busy, onConfirm, onCancel }) {
+export function ConfirmDialog({ open, title, children, confirmLabel, tone = "primary", busy, confirmDisabled = false, autoFocusConfirm = true, onConfirm, onCancel }) {
   const confirmRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
-    confirmRef.current?.focus();
+    if (autoFocusConfirm) confirmRef.current?.focus();
     const onKey = (e) => {
       if (e.key === "Escape") onCancel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onCancel]);
+  }, [open, onCancel, autoFocusConfirm]);
 
   if (!open) return null;
 
@@ -38,7 +38,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, tone = "pri
             type="button"
             className={`btn ${tone === "danger" ? "kam-btn-danger" : "kam-btn-primary"}`}
             onClick={onConfirm}
-            disabled={busy}
+            disabled={busy || confirmDisabled}
           >
             {busy ? "Saving…" : confirmLabel}
           </button>

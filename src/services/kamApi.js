@@ -227,6 +227,71 @@ export async function getCreatorProfile(config, creatorId) {
   };
 }
 
+/*
+ * Uploaded campaign videos. A KAM only ever loads the watermarked copy:
+ * original_storage_path is never selected (and its bucket is private).
+ */
+const SUBMISSION_COLUMNS =
+  "id, application_id, creator_id, watermarked_video_url, thumbnail_url, status, feedback, submitted_at, reviewed_at, " +
+  "kam_review_status, kam_feedback, kam_reviewed_at";
+
+/** Set when the video-review migration hasn't been applied to the database yet. */
+export class VideoReviewUnavailableError extends Error {}
+
+async function enrichSubmissions(config, submissions) {
+  if (!submissions.length) return [];
+  const supabase = getSupabaseClient(config);
+  const { data: apps, error } = await supabase
+    .from("campaign_applications")
+    .select(APPLICATION_COLUMNS)
+    .in("id", unique(submissions.map((s) => s.application_id)));
+  if (error) throw error;
+  const appById = byId(await enrichApplications(config, apps || []));
+  return submissions
+    .filter((s) => appById[s.application_id])
+    .map((s) => ({ ...s, application: appById[s.application_id] }));
+}
+
+async function querySubmissions(config, build) {
+  const { data, error } = await build(getSupabaseClient(config).from("campaign_submissions").select(SUBMISSION_COLUMNS));
+  if (error) {
+    // 42703 = undefined column: kam_review_status doesn't exist yet.
+    if (error.code === "42703") throw new VideoReviewUnavailableError("Video review isn't switched on in the database yet.");
+    throw error;
+  }
+  return enrichSubmissions(config, data || []);
+}
+
+/** Watermarked uploads waiting for this KAM, oldest first. */
+export function listPendingVideos(config) {
+  return querySubmissions(config, (q) =>
+    q.eq("kam_review_status", "pending").eq("status", "submitted").not("watermarked_video_url", "is", null).order("submitted_at", { ascending: true }),
+  );
+}
+
+/** Videos of this KAM's companies that a KAM already approved or rejected, newest decision first. */
+export function listReviewedVideos(config) {
+  return querySubmissions(config, (q) =>
+    q.neq("kam_review_status", "pending").not("kam_reviewed_at", "is", null).order("kam_reviewed_at", { ascending: false }).limit(100),
+  );
+}
+
+/**
+ * Approve (send to the brand) or reject (back to the creator with a reason).
+ * The campaign_submission_kam_review trigger checks the video is waiting,
+ * requires the reason, and sets reviewer, time and the creator-facing status.
+ */
+export async function reviewVideo(config, submissionId, decision, feedback = "") {
+  const { data, error } = await getSupabaseClient(config)
+    .from("campaign_submissions")
+    .update({ kam_review_status: decision, kam_feedback: decision === "rejected" ? feedback : null })
+    .eq("id", submissionId)
+    .select("id, kam_review_status, kam_reviewed_at")
+    .single();
+  if (error) throw error;
+  return data;
+}
+
 /**
  * Approve or reject an application. Only kam_review_status is sent: the
  * campaign_application_guard_kam_review trigger sets kam_reviewed_by and

@@ -5,6 +5,7 @@ import { LoginPage } from "../../features/auth/LoginPage.jsx";
 import { AcceptInvitePage } from "../../features/auth/AcceptInvitePage.jsx";
 import { ReviewQueuePage } from "../../features/review/ReviewQueuePage.jsx";
 import { ReviewedPage } from "../../features/review/ReviewedPage.jsx";
+import { VideoReviewPage } from "../../features/videos/VideoReviewPage.jsx";
 import { CompaniesPage } from "../../features/companies/CompaniesPage.jsx";
 import { CreatorProfilePage } from "../../features/creators/CreatorProfilePage.jsx";
 
@@ -39,6 +40,7 @@ export function AppRouter() {
       >
         <Route index element={<ReviewQueuePage />} />
         <Route path="reviewed" element={<ReviewedPage />} />
+        <Route path="videos" element={<VideoReviewPage />} />
         <Route path="companies" element={<CompaniesPage />} />
         <Route path="creators/:creatorId" element={<CreatorProfilePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
