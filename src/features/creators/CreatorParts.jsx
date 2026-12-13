@@ -113,10 +113,16 @@ export function SocialButtons({ socials, compact = false }) {
   return (
     <div className={`kam-social-buttons ${compact ? "kam-social-buttons--compact" : ""}`}>
       {links.map((s) => (
-        <a key={s.key} href={s.href} target="_blank" rel="noopener noreferrer" className="kam-social-btn">
-          <BrandIcon platform={s.key} />
-          <span>{s.label}</span>
-          <Icon name="north_east" size={14} className="kam-social-btn__arrow" />
+        <a
+          key={s.key}
+          href={s.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="kam-social-icon"
+          title={`Open ${s.label}`}
+          aria-label={`Open ${s.label}`}
+        >
+          <BrandIcon platform={s.key} size={20} />
         </a>
       ))}
     </div>
