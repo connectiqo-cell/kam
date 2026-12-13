@@ -57,6 +57,18 @@ export async function listMyCompanies(config) {
   }));
 }
 
+/** Every campaign of the given (assigned) companies, so campaigns with nothing waiting still show. */
+export async function listCampaigns(config, companyIds) {
+  if (!companyIds.length) return [];
+  const { data, error } = await getSupabaseClient(config)
+    .from("campaigns")
+    .select(CAMPAIGN_COLUMNS)
+    .in("brand_id", companyIds)
+    .order("application_deadline", { ascending: false, nullsFirst: false });
+  if (error) throw error;
+  return data || [];
+}
+
 /** Applications still awaiting this KAM's review, oldest first (first come, first reviewed). */
 export async function listPendingApplications(config) {
   const supabase = getSupabaseClient(config);

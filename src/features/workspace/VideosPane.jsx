@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useMemo, useState } from "react";
 import { useEnvironment } from "../../app/providers/EnvironmentProvider.jsx";
 import { useToast } from "../../app/providers/ToastProvider.jsx";
-import { listPendingVideos, listReviewedVideos, reviewVideo, VideoReviewUnavailableError } from "../../services/kamApi.js";
+import { reviewVideo } from "../../services/kamApi.js";
 import { formatDateTime, timeAgo } from "../../lib/format.js";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog.jsx";
 import { Avatar, Icon, SocialButtons, safeUrl } from "../creators/CreatorParts.jsx";
-import { CampaignCard } from "../review/ApplicationDetail.jsx";
+import { useKamData } from "./KamDataProvider.jsx";
 
 /** Copy for each KAM decision on a video. */
 const DECISIONS = {
@@ -32,78 +31,24 @@ const DECISIONS = {
   },
 };
 
-const TABS = [
-  { key: "waiting", label: "Waiting" },
-  { key: "reviewed", label: "Reviewed" },
-];
-
 /**
- * Uploaded campaign videos, reviewed like applications: the KAM watches the
- * watermarked copy and either sends it to the brand or returns it to the
- * creator with a reason. Each list loads once; selecting a video makes no
- * further requests.
+ * Watermarked videos waiting in one campaign. The KAM approves (to the brand),
+ * sends back for changes, or rejects for good.
  */
-export function VideoReviewPage() {
+export function VideosPane({ videos, params, setParam }) {
   const { config } = useEnvironment();
   const { addToast } = useToast();
-  const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "reviewed" ? "reviewed" : "waiting";
-  const query = params.get("q") || "";
-  const selectedId = params.get("video");
-
-  const [lists, setLists] = useState({ waiting: null, reviewed: null });
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState(null);
+  const { removeVideo } = useKamData();
   const [pending, setPending] = useState(null); // { video, decision }
   const [reason, setReason] = useState("");
   const [deciding, setDeciding] = useState(false);
+  const query = params.get("q") || "";
+  const selectedId = params.get("video");
 
-  const setParam = useCallback(
-    (updates) =>
-      setParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          for (const [k, v] of Object.entries(updates)) (v ? next.set(k, v) : next.delete(k));
-          return next;
-        },
-        { replace: true },
-      ),
-    [setParams],
-  );
-
-  const load = useCallback(
-    async (which) => {
-      setLoading(true);
-      setLoadError(null);
-      try {
-        const rows = await (which === "reviewed" ? listReviewedVideos(config) : listPendingVideos(config));
-        setLists((prev) => ({ ...prev, [which]: rows }));
-      } catch (err) {
-        setLoadError(err);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [config],
-  );
-
-  // Each tab loads the first time it's opened, then stays in memory until Refresh.
-  // The waiting count is always shown, so the waiting list loads even when Reviewed is opened first.
-  useEffect(() => {
-    if (loadError) return;
-    if (lists.waiting === null) load("waiting");
-    else if (lists[tab] === null) load(tab);
-  }, [tab, lists, load, loadError]);
-
-  const videos = useMemo(() => lists[tab] || [], [lists, tab]);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return videos;
-    return videos.filter((v) =>
-      [v.application.creator.name, v.application.creator.username, v.application.campaign?.title, v.application.companyName]
-        .filter(Boolean)
-        .some((s) => s.toLowerCase().includes(q)),
-    );
+    return videos.filter((v) => [v.application.creator.name, v.application.creator.username].filter(Boolean).some((s) => s.toLowerCase().includes(q)));
   }, [videos, query]);
 
   const index = Math.max(0, filtered.findIndex((v) => v.id === selectedId));
@@ -116,8 +61,7 @@ export function VideoReviewPage() {
     try {
       await reviewVideo(config, video.id, decision, reason.trim());
       const nextUp = filtered[index + 1] || filtered[index - 1] || null;
-      // The decided video moves to Reviewed, which reloads next time it's opened.
-      setLists((prev) => ({ waiting: (prev.waiting || []).filter((v) => v.id !== video.id), reviewed: null }));
+      removeVideo(video.id);
       select(nextUp?.id || "");
       addToast(DECISIONS[decision].toast(video));
       setPending(null);
@@ -129,112 +73,67 @@ export function VideoReviewPage() {
     }
   };
 
-  const waitingCount = lists.waiting?.length;
-  const notSetUp = loadError instanceof VideoReviewUnavailableError;
+  if (!videos.length) {
+    return (
+      <div className="kam-card kam-empty kam-pane-empty">
+        <Icon name="smart_display" size={40} className="kam-muted" />
+        <div className="kam-empty__title">No videos waiting</div>
+        <div className="kam-muted small">When a creator uploads, the watermarked video appears here.</div>
+      </div>
+    );
+  }
 
   return (
-    <div className="kam-queue">
-      {notSetUp || (loadError && lists[tab] === null) ? (
-        <div className="kam-card kam-empty">
-          <Icon name={notSetUp ? "construction" : "error_outline"} size={32} className={notSetUp ? "kam-muted" : "kam-text-danger"} />
-          <div>{notSetUp ? "Video review is coming soon." : loadError.message || "Failed to load videos"}</div>
-          {notSetUp ? (
-            <div className="kam-muted small">Uploads go straight to the brand until it's switched on.</div>
+    <div className="kam-split">
+      <aside className="kam-side kam-card">
+        <div className="kam-side__controls kam-side__controls--top">
+          <div className="kam-search kam-search--soft">
+            <Icon name="search" size={18} className="kam-muted" />
+            <input type="search" placeholder="Search creator…" value={query} onChange={(e) => setParam({ q: e.target.value })} aria-label="Search videos" />
+          </div>
+        </div>
+        <div className="kam-side__list" role="listbox" aria-label="Videos">
+          {filtered.length === 0 ? (
+            <div className="kam-side__empty">No videos match.</div>
           ) : (
-            <button type="button" className="btn kam-btn-primary btn-sm" onClick={() => load(tab)}>
-              Try again
-            </button>
+            filtered.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                role="option"
+                aria-selected={selected?.id === v.id}
+                className={`kam-applicant ${selected?.id === v.id ? "kam-applicant--active" : ""}`}
+                onClick={() => select(v.id)}
+              >
+                <VideoThumb video={v} />
+                <span className="kam-applicant__body">
+                  <span className="kam-applicant__row">
+                    <span className="kam-applicant__name">{v.application.creator.name}</span>
+                    <span className="kam-applicant__time">{timeAgo(v.submitted_at)}</span>
+                  </span>
+                  <span className="kam-applicant__sub">{v.application.creator.headline || "Uploaded video"}</span>
+                </span>
+              </button>
+            ))
           )}
         </div>
+      </aside>
+
+      {selected ? (
+        <VideoDetail
+          key={selected.id}
+          video={selected}
+          position={index + 1}
+          total={filtered.length}
+          onPrev={() => filtered[index - 1] && select(filtered[index - 1].id)}
+          onNext={() => filtered[index + 1] && select(filtered[index + 1].id)}
+          onDecide={(decision) => setPending({ video: selected, decision })}
+          deciding={deciding}
+        />
       ) : (
-        <div className="kam-split">
-          <aside className="kam-side kam-card">
-            <div className="kam-side__head">
-              <div>
-                <h1 className="kam-side__title">Video Review</h1>
-                <div className="kam-side__sub">{waitingCount == null ? "Loading…" : `${waitingCount} waiting`}</div>
-              </div>
-              <button type="button" className="kam-icon-btn" onClick={() => load(tab)} disabled={loading} title="Refresh" aria-label="Refresh">
-                <Icon name="refresh" size={18} />
-              </button>
-            </div>
-
-            <div className="kam-side__controls">
-              <div className="kam-fit-tabs" role="tablist" aria-label="Videos">
-                {TABS.map((t) => (
-                  <button
-                    key={t.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === t.key}
-                    className={`kam-fit-tab ${tab === t.key ? "kam-fit-tab--active" : ""}`}
-                    onClick={() => setParam({ tab: t.key === "waiting" ? "" : t.key, video: "" })}
-                  >
-                    {t.label}
-                    {t.key === "waiting" && waitingCount != null ? <span className="kam-fit-tab__count">{waitingCount}</span> : null}
-                  </button>
-                ))}
-              </div>
-              <div className="kam-search kam-search--soft">
-                <Icon name="search" size={18} className="kam-muted" />
-                <input type="search" placeholder="Search creator or campaign…" value={query} onChange={(e) => setParam({ q: e.target.value })} aria-label="Search videos" />
-              </div>
-            </div>
-
-            <div className="kam-side__list" role="listbox" aria-label="Videos">
-              {lists[tab] === null ? (
-                <div className="kam-side__empty">
-                  <span className="spinner-border spinner-border-sm" aria-hidden="true" /> Loading videos…
-                </div>
-              ) : filtered.length === 0 ? (
-                <div className="kam-side__empty">
-                  {query ? "No videos match." : tab === "waiting" ? "No videos waiting. New uploads appear here once watermarked." : "No reviewed videos yet."}
-                </div>
-              ) : (
-                filtered.map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    role="option"
-                    aria-selected={selected?.id === v.id}
-                    className={`kam-applicant ${selected?.id === v.id ? "kam-applicant--active" : ""}`}
-                    onClick={() => select(v.id)}
-                  >
-                    <VideoThumb video={v} />
-                    <span className="kam-applicant__body">
-                      <span className="kam-applicant__row">
-                        <span className="kam-applicant__name">{v.application.creator.name}</span>
-                        <span className="kam-applicant__time">{timeAgo(tab === "waiting" ? v.submitted_at : v.kam_reviewed_at)}</span>
-                      </span>
-                      <span className="kam-applicant__sub">{v.application.campaign?.title || "Unknown campaign"}</span>
-                      <span className="kam-applicant__row kam-applicant__row--meta">
-                        {tab === "waiting" ? <span className="kam-muted small">{v.application.companyName}</span> : <VideoDecisionBadge video={v} />}
-                      </span>
-                    </span>
-                  </button>
-                ))
-              )}
-            </div>
-          </aside>
-
-          {selected ? (
-            <VideoDetail
-              key={selected.id}
-              video={selected}
-              reviewed={tab === "reviewed"}
-              position={index + 1}
-              total={filtered.length}
-              onPrev={() => filtered[index - 1] && select(filtered[index - 1].id)}
-              onNext={() => filtered[index + 1] && select(filtered[index + 1].id)}
-              onDecide={(decision) => setPending({ video: selected, decision })}
-              deciding={deciding}
-            />
-          ) : (
-            <div className="kam-card kam-empty">
-              <Icon name="smart_display" size={36} className="kam-muted" />
-              <div>{lists[tab] === null ? "Loading…" : "No video selected."}</div>
-            </div>
-          )}
+        <div className="kam-card kam-empty">
+          <Icon name="smart_display" size={36} className="kam-muted" />
+          <div>No video selected.</div>
         </div>
       )}
 
@@ -305,7 +204,7 @@ function VideoThumb({ video }) {
   );
 }
 
-function VideoDecisionBadge({ video }) {
+export function VideoDecisionBadge({ video }) {
   if (video.kam_review_status === "rejected") return <span className="kam-badge kam-badge--danger">Rejected by KAM</span>;
   if (video.kam_review_status === "changes_requested") return <span className="kam-badge kam-badge--warning">Sent back for changes</span>;
   const brand = { approved: ["success", "Approved by brand"], rejected: ["danger", "Rejected by brand"], revision_requested: ["warning", "Brand asked for changes"] }[
@@ -437,7 +336,6 @@ function VideoDetail({ video, reviewed, position, total, onPrev, onNext, onDecid
             </section>
             <SocialButtons socials={creator.socials} />
             <BriefCheck campaign={campaign} duration={duration} />
-            <CampaignCard campaign={campaign} companyName={application.companyName} companyLogoUrl={application.companyLogoUrl} />
           </aside>
         </div>
       </div>

@@ -1,19 +1,17 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../providers/AuthProvider.jsx";
+import { KamDataProvider } from "../../features/workspace/KamDataProvider.jsx";
 
 const NAV_ITEMS = [
-  { to: "/", label: "Review Queue", icon: "fact_check", end: true },
-  { to: "/videos", label: "Videos", icon: "smart_display" },
-  { to: "/reviewed", label: "Reviewed", icon: "history" },
-  { to: "/companies", label: "My Companies", icon: "business" },
+  { to: "/", label: "Brands", icon: "storefront", match: (p) => p === "/" || p.startsWith("/brands") },
+  { to: "/reviewed", label: "Reviewed", icon: "history", match: (p) => p.startsWith("/reviewed") },
 ];
 
 export function KamLayout() {
   const { session, logout } = useAuth();
-  // The review queue fills the window (list and panel scroll inside it);
-  // other pages scroll normally.
   const { pathname } = useLocation();
-  const fill = pathname === "/" || pathname === "/videos";
+  // A campaign's review screen fills the window; other pages scroll normally.
+  const fill = /^\/brands\/[^/]+\/campaigns\//.test(pathname);
 
   return (
     <div className="kam-shell">
@@ -27,8 +25,7 @@ export function KamLayout() {
             <NavLink
               key={item.to}
               to={item.to}
-              end={item.end}
-              className={({ isActive }) => `kam-topbar__link${isActive ? " kam-topbar__link--active" : ""}`}
+              className={`kam-topbar__link${item.match(pathname) ? " kam-topbar__link--active" : ""}`}
             >
               <span className="material-icons" style={{ fontSize: 18 }} aria-hidden="true">{item.icon}</span>
               {item.label}
@@ -43,7 +40,9 @@ export function KamLayout() {
         </div>
       </header>
       <main className={`kam-main${fill ? " kam-main--fill" : ""}`}>
-        <Outlet />
+        <KamDataProvider>
+          <Outlet />
+        </KamDataProvider>
       </main>
     </div>
   );

@@ -3,10 +3,9 @@ import { useAuth } from "../providers/AuthProvider.jsx";
 import { KamLayout } from "../layout/KamLayout.jsx";
 import { LoginPage } from "../../features/auth/LoginPage.jsx";
 import { AcceptInvitePage } from "../../features/auth/AcceptInvitePage.jsx";
-import { ReviewQueuePage } from "../../features/review/ReviewQueuePage.jsx";
 import { ReviewedPage } from "../../features/review/ReviewedPage.jsx";
-import { VideoReviewPage } from "../../features/videos/VideoReviewPage.jsx";
-import { CompaniesPage } from "../../features/companies/CompaniesPage.jsx";
+import { BrandCampaignsPage, BrandsPage, DataGate } from "../../features/brands/BrandPages.jsx";
+import { CampaignWorkspacePage } from "../../features/workspace/CampaignWorkspace.jsx";
 import { CreatorProfilePage } from "../../features/creators/CreatorProfilePage.jsx";
 
 function FullPageLoader() {
@@ -38,10 +37,26 @@ export function AppRouter() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<ReviewQueuePage />} />
+        <Route
+          index
+          element={
+            <DataGate>
+              <BrandsPage />
+            </DataGate>
+          }
+        />
+        <Route
+          path="brands/:brandId"
+          element={
+            <DataGate>
+              <BrandCampaignsPage />
+            </DataGate>
+          }
+        />
+        <Route path="brands/:brandId/campaigns/:campaignId" element={<CampaignWorkspacePage />} />
         <Route path="reviewed" element={<ReviewedPage />} />
-        <Route path="videos" element={<VideoReviewPage />} />
-        <Route path="companies" element={<CompaniesPage />} />
+        <Route path="videos" element={<Navigate to="/" replace />} />
+        <Route path="companies" element={<Navigate to="/" replace />} />
         <Route path="creators/:creatorId" element={<CreatorProfilePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

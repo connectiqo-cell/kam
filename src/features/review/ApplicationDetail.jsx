@@ -190,7 +190,7 @@ function TrackRecord({ creator }) {
  * application. All data arrives with the queue, so switching between
  * applications makes no network requests.
  */
-export function ApplicationDetail({ application, position, total, onPrev, onNext, onDecide, deciding, showCampaign }) {
+export function ApplicationDetail({ application, position, total, onPrev, onNext, onDecide, deciding }) {
   const { creator, campaign } = application;
   const checks = useMemo(() => buildFitChecks(campaign, creator, application.pitch), [campaign, creator, application.pitch]);
   const pitch = (application.pitch || "").trim();
@@ -230,15 +230,7 @@ export function ApplicationDetail({ application, position, total, onPrev, onNext
         <div className="kam-detail__grid">
           <div className="kam-detail__main">
             <section className="kam-quote">
-              <div className="kam-quote__label">
-                {showCampaign ? (
-                  <>
-                    Pitch for <strong>{campaign?.title || "this campaign"}</strong> · {application.companyName}
-                  </>
-                ) : (
-                  "Pitch"
-                )}
-              </div>
+              <div className="kam-quote__label">Pitch</div>
               {pitch ? <blockquote className="kam-quote__text">{pitch}</blockquote> : <div className="kam-soft-empty">No pitch written.</div>}
             </section>
 
