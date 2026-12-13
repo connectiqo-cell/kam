@@ -190,7 +190,7 @@ function TrackRecord({ creator }) {
  * application. All data arrives with the queue, so switching between
  * applications makes no network requests.
  */
-export function ApplicationDetail({ application, position, total, onPrev, onNext, onDecide, deciding }) {
+export function ApplicationDetail({ application, position, total, onPrev, onNext, onDecide, deciding, onBack }) {
   const { creator, campaign } = application;
   const checks = useMemo(() => buildFitChecks(campaign, creator, application.pitch), [campaign, creator, application.pitch]);
   const pitch = (application.pitch || "").trim();
@@ -199,6 +199,11 @@ export function ApplicationDetail({ application, position, total, onPrev, onNext
     <article className="kam-detail" aria-label={`Application from ${creator.name}`}>
       {/* Decision bar stays at the top so it's visible on any screen height. */}
       <header className="kam-detail__bar">
+        {onBack ? (
+          <button type="button" className="kam-icon-btn kam-detail__back" onClick={onBack} aria-label="Back to the list">
+            <Icon name="arrow_back" />
+          </button>
+        ) : null}
         {total > 1 ? (
         <div className="kam-detail__nav">
           <button type="button" className="kam-icon-btn" onClick={onPrev} disabled={position <= 1} title="Previous applicant" aria-label="Previous application">

@@ -104,7 +104,7 @@ function CampaignWorkspace() {
         </div>
         <div className="kam-ws-bar__actions">
           <button type="button" className="btn kam-btn-ghost btn-sm" onClick={() => setBriefOpen(true)}>
-            <Icon name="description" size={16} /> Brief
+            <Icon name="description" size={16} /> <span>Brief</span>
           </button>
           <button type="button" className="kam-icon-btn" onClick={refresh} disabled={status === "loading"} title="Refresh" aria-label="Refresh">
             <Icon name="refresh" size={18} />

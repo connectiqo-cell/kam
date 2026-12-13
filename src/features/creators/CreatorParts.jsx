@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { BRAND_STATUS, formatDate } from "../../lib/format.js";
 
 const capitalize = (s) => s.replace(/(^|[\s,])(\p{L})/gu, (m, sep, ch) => sep + ch.toUpperCase());
@@ -39,20 +40,22 @@ export function safeUrl(url) {
 
 /** Small recognisable platform marks, so the KAM spots each account at a glance. */
 export function BrandIcon({ platform, size = 18 }) {
+  // Each icon gets its own gradient id: a shared id breaks when the first copy is hidden.
+  const gradientId = `kam-ig-${useId().replace(/:/g, "")}`;
   const common = { width: size, height: size, viewBox: "0 0 24 24", "aria-hidden": true, focusable: false };
   switch (platform) {
     case "instagram":
       return (
         <svg {...common}>
           <defs>
-            <linearGradient id="kam-ig" x1="0" y1="1" x2="1" y2="0">
+            <linearGradient id={gradientId} x1="0" y1="1" x2="1" y2="0">
               <stop offset="0" stopColor="#feda75" />
               <stop offset="0.35" stopColor="#fa7e1e" />
               <stop offset="0.6" stopColor="#d62976" />
               <stop offset="1" stopColor="#4f5bd5" />
             </linearGradient>
           </defs>
-          <rect x="2" y="2" width="20" height="20" rx="6" fill="url(#kam-ig)" />
+          <rect x="2" y="2" width="20" height="20" rx="6" fill={`url(#${gradientId})`} />
           <circle cx="12" cy="12" r="4.2" fill="none" stroke="#fff" strokeWidth="1.9" />
           <circle cx="17.3" cy="6.7" r="1.2" fill="#fff" />
         </svg>

@@ -84,7 +84,7 @@ export function VideosPane({ videos, params, setParam }) {
   }
 
   return (
-    <div className="kam-split">
+    <div className={`kam-split ${selectedId ? "kam-split--detail" : ""}`}>
       <aside className="kam-side kam-card">
         <div className="kam-side__controls kam-side__controls--top">
           <div className="kam-search kam-search--soft">
@@ -129,6 +129,7 @@ export function VideosPane({ videos, params, setParam }) {
           onNext={() => filtered[index + 1] && select(filtered[index + 1].id)}
           onDecide={(decision) => setPending({ video: selected, decision })}
           deciding={deciding}
+          onBack={() => select("")}
         />
       ) : (
         <div className="kam-card kam-empty">
@@ -247,7 +248,7 @@ function BriefCheck({ campaign, duration }) {
   );
 }
 
-function VideoDetail({ video, reviewed, position, total, onPrev, onNext, onDecide, deciding }) {
+function VideoDetail({ video, reviewed, position, total, onPrev, onNext, onDecide, deciding, onBack }) {
   const { application } = video;
   const { creator, campaign } = application;
   const [duration, setDuration] = useState(null);
@@ -257,6 +258,11 @@ function VideoDetail({ video, reviewed, position, total, onPrev, onNext, onDecid
   return (
     <article className="kam-detail" aria-label={`Video from ${creator.name}`}>
       <header className="kam-detail__bar">
+        {onBack ? (
+          <button type="button" className="kam-icon-btn kam-detail__back" onClick={onBack} aria-label="Back to the list">
+            <Icon name="arrow_back" />
+          </button>
+        ) : null}
         {total > 1 ? (
         <div className="kam-detail__nav">
           <button type="button" className="kam-icon-btn" onClick={onPrev} disabled={position <= 1} title="Previous video" aria-label="Previous video">

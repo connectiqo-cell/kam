@@ -100,7 +100,8 @@ export function ApplicationsPane({ applications, params, setParam }) {
   }
 
   return (
-    <div className="kam-split">
+    // On phones the list and the profile are separate screens: ?app= opens the profile.
+    <div className={`kam-split ${selectedId ? "kam-split--detail" : ""}`}>
       <aside className="kam-side kam-card">
         <div className="kam-side__controls kam-side__controls--top">
           <div className="kam-side__row">
@@ -194,6 +195,7 @@ export function ApplicationsPane({ applications, params, setParam }) {
           onNext={() => ordered[selectedIndex + 1] && select(ordered[selectedIndex + 1].id)}
           onDecide={(decision) => setPending({ application: selected, decision })}
           deciding={deciding}
+          onBack={() => select("")}
         />
       ) : (
         <div className="kam-card kam-empty">
